@@ -2,11 +2,22 @@
 
 Outil qui rédige les champs « Anamnèse » et « Clinique » d'une consultation vétérinaire dans VetoPartner, à partir de ce qui est dit pendant la consultation, avec un compte ChatGPT connecté (sans clé API).
 
-Ce dépôt contient pour l'instant le **lot 1 : le moteur de rédaction**. Il part d'une consultation déjà écrite (qui parle, ce qui est dit, informations de la fiche) et ne touche ni au micro ni à VetoPartner.
+Trois éléments :
+
+- **le moteur** (`moteur/`), qui tourne sur le PC Windows : micro, transcription sur le PC (faster-whisper), tri vétérinaire / autre personne, retrait des noms, rédaction par ChatGPT, contrôles, file d'attente chiffrée de 24 h ;
+- **l'extension Chrome et Edge** (`extension/`) : panneau sur la page VetoPartner (Démarrer, Terminer, À vérifier, remplissage, effacement après « Valider ») et réglages ;
+- **l'installateur Windows** (`installateur/`), construit automatiquement par GitHub Actions.
+
+## Installer sur un PC de la clinique
+
+1. Téléchargez `AssistantCRVeto-Setup-….exe` dans les [Releases](https://github.com/Meranto68/assistant-cr-veto/releases) et lancez-le (pas besoin d'être administrateur). Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur *Informations complémentaires* puis *Exécuter quand même*.
+2. Suivez l'aide qui s'ouvre à la fin : installer l'extension (mode développeur de Chrome ou Edge), se connecter à ChatGPT, choisir et essayer le micro, puis apprendre la page VetoPartner.
+
+## Documents
 
 - Conception : [docs/superpowers/specs/2026-11-27-compte-rendu-vetopartner-design.md](docs/superpowers/specs/2026-11-27-compte-rendu-vetopartner-design.md)
 - Trame du compte rendu : [docs/superpowers/specs/2026-11-27-trame-compte-rendu.md](docs/superpowers/specs/2026-11-27-trame-compte-rendu.md)
-- Plan du lot 1 : [docs/superpowers/plans/2026-11-27-lot1-moteur-redaction.md](docs/superpowers/plans/2026-11-27-lot1-moteur-redaction.md)
+- Plans : [lot 1](docs/superpowers/plans/2026-11-27-lot1-moteur-redaction.md), [lots 2 à 4](docs/superpowers/plans/2026-11-27-lots2-4-jusqua-exe.md)
 
 **Aucune donnée réelle de client ou de patient ne doit être ajoutée à ce dépôt.**
 
@@ -17,6 +28,7 @@ python -m venv .venv
 . .venv/bin/activate          # sous Windows : .venv\Scripts\activate
 pip install -e ".[dev]"
 pytest
+cd tests_extension && npm ci && npm test    # tests de l'extension (Node 22)
 ```
 
 ## Connexion à ChatGPT
