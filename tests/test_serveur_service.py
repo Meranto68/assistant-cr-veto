@@ -273,7 +273,7 @@ def test_verifier_ecrit_le_resultat(tmp_path):
     from moteur.service import verifier
     code = verifier(tmp_path / "v.txt")
     texte = (tmp_path / "v.txt").read_text(encoding="utf-8")
-    assert texte.startswith("Assistant CR Veto 0.2.2") and "faster_whisper" in texte
+    assert texte.startswith("Assistant CR Veto 0.2.3") and "faster_whisper" in texte
     assert code == (1 if "ERREUR" in texte else 0)
 
 

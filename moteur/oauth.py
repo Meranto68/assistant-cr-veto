@@ -10,6 +10,7 @@ import base64
 import hashlib
 import hmac
 import http.server
+import logging
 import secrets
 import socket
 import time
@@ -37,6 +38,7 @@ NOM_AGENT = "Assistant compte rendu veto"
 CHEMIN_RETOUR = "/auth/callback"
 PORT_PAR_DEFAUT = 1455
 MARGE_EXPIRATION_S = 300
+journal = logging.getLogger("moteur")
 CODES_DEFINITIFS = frozenset({"invalid_grant", "invalid_refresh_token", "token_expired",
                               "refresh_token_expired", "refresh_token_invalidated",
                               "refresh_token_reused"})
@@ -174,7 +176,7 @@ def attendre_retour(port: int, delai_s: float = 300,
             reste = limite - time.monotonic()
             if reste <= 0:
                 raise ConnexionRefusee("Aucune réponse de connexion reçue à temps. "
-                                       "Relancez la connexion dans les réglages de l'extension (ou : python -m moteur connexion)")
+                                       "Relancez la connexion dans les réglages de l'extension.")
             serveur.timeout = min(reste, 0.5)
             serveur.handle_request()
     return recu[0]
@@ -193,6 +195,39 @@ def _code_erreur(r: httpx.Response) -> str:
     if isinstance(erreur, str):
         return erreur
     return ""
+
+
+def _detail(r: httpx.Response, code: str) -> str:
+    """Détail technique d'un refus (statut, code, description, n° de demande), sans aucun secret."""
+    description = ""
+    try:
+        corps = r.json()
+    except ValueError:
+        corps = None
+    if isinstance(corps, dict):
+        erreur = corps.get("error")
+        description = (corps.get("error_description")
+                       or (erreur.get("message") if isinstance(erreur, dict) else "")
+                       or corps.get("detail") or "")
+    description = " ".join(str(description).split())[:200]
+    demande = r.headers.get("x-request-id") or r.headers.get("cf-ray") or ""
+    texte = f"HTTP {r.status_code}" + (f" {code}" if code else "")
+    if description:
+        texte += f" : {description}"
+    if demande:
+        texte += f", demande {demande}"
+    return texte
+
+
+def _garder_inscription(coffre: Coffre, compte: Identifiants | None, client_id: str) -> Identifiants:
+    """Garde l'identifiant d'application attribué, pour que la prochaine autorisation le réutilise."""
+    if compte is not None and compte.client_id == client_id:
+        return compte
+    garde = (Identifiants(client_id=client_id, email="", sujet="") if compte is None
+             else replace(compte, client_id=client_id))
+    with coffre.verrou():
+        coffre.ecrire(garde)
+    return garde
 
 
 def _poster(http: httpx.Client, url: str, donnees: dict[str, str]) -> httpx.Response:
@@ -218,24 +253,35 @@ def se_connecter(http: httpx.Client, coffre: Coffre, id_poste: str,
                  port: int = PORT_PAR_DEFAUT) -> Identifiants:
     """Connexion complète. `obtenir_retour` reçoit l'adresse d'autorisation et rend celle de retour."""
     compte = coffre.lire()
-    t = preparer_tentative(compte, port)
-    url_retour = obtenir_retour(url_autorisation(t, id_poste, compte))
-    code, client_id = lire_retour(url_retour, t)
+    for essai in (1, 2):
+        t = preparer_tentative(compte, port)
+        url_retour = obtenir_retour(url_autorisation(t, id_poste, compte))
+        code, client_id = lire_retour(url_retour, t)
 
-    r = _poster(http, JETON, {
-        "grant_type": "authorization_code",
-        "client_id": client_id,
-        "code": code,
-        "code_verifier": t.verifier,
-        "redirect_uri": t.redirect_uri,
-        "resource": RESSOURCE,
-    })
-    if r.status_code != 200:
+        r = _poster(http, JETON, {
+            "grant_type": "authorization_code",
+            "client_id": client_id,
+            "code": code,
+            "code_verifier": t.verifier,
+            "redirect_uri": t.redirect_uri,
+            "resource": RESSOURCE,
+        })
+        if r.status_code == 200:
+            break
         code_erreur = _code_erreur(r)
-        if code_erreur == "invalid_grant":
-            raise ConnexionRefusee("Le code de connexion n'est plus valable. "
-                                   "Relancez la connexion dans les réglages de l'extension (ou : python -m moteur connexion)")
-        raise ConnexionRefusee(details=f"HTTP {r.status_code} {code_erreur}".strip())
+        detail = _detail(r, code_erreur)
+        journal.warning("Échange du code de connexion refusé (essai %d) : %s", essai, detail)
+        if code_erreur != "invalid_grant":
+            raise ConnexionRefusee("OpenAI a refusé la connexion. Relancez-la dans les réglages de "
+                                   "l'extension ; si cela recommence, envoyez le détail entre parenthèses.",
+                                   details=detail)
+        # Doc OpenAI : abandonner ce code et refaire une autorisation neuve avec l'identifiant
+        # d'application attribué à cette tentative (gardé aussi pour les prochaines connexions).
+        compte = _garder_inscription(coffre, compte, client_id)
+        if essai == 2:
+            raise ConnexionRefusee("OpenAI a refusé deux fois d'ouvrir la session. Relancez la "
+                                   "connexion dans les réglages de l'extension ; si cela recommence, "
+                                   "envoyez le détail entre parenthèses.", details=detail)
     try:
         corps = r.json()
         jeton_identite = corps["id_token"]
@@ -253,7 +299,7 @@ def se_connecter(http: httpx.Client, coffre: Coffre, id_poste: str,
     if compte is not None and compte.sujet and revendications["sub"] != compte.sujet:
         raise ConnexionRefusee(
             "Ce n'est pas le compte ChatGPT enregistré sur ce poste : rien n'a été modifié. "
-            "Pour changer de compte : python -m moteur deconnexion --oublier, puis connexion.")
+            f"Reconnectez-vous avec le compte {compte.email or 'utilisé la première fois'}.")
 
     portees = _portees(corps.get("scope")) or _portees(_parametres(url_retour).get("scope"))
     if "scope" not in corps and "scope" not in _parametres(url_retour):
@@ -281,7 +327,7 @@ def jeton_valide(http: httpx.Client, coffre: Coffre, forcer: bool = False) -> st
         ids = coffre.lire()
         if ids is None:
             raise ReconnexionNecessaire("Aucun compte ChatGPT n'est connecté sur ce poste. "
-                                        "Connectez-vous dans les réglages de l'extension (ou : python -m moteur connexion)")
+                                        "Connectez-vous dans les réglages de l'extension.")
         if not (ids.access_token or ids.refresh_token):
             raise ReconnexionNecessaire()
         if DROIT_ABONNEMENT not in ids.portees:
@@ -303,11 +349,12 @@ def jeton_valide(http: httpx.Client, coffre: Coffre, forcer: bool = False) -> st
             if code in CODES_DEFINITIFS:
                 coffre.effacer_jetons()
                 raise ReconnexionNecessaire()
+            journal.warning("Renouvellement de la session refusé : %s", _detail(r, code))
             if code == "invalid_client":
                 raise ConnexionRefusee("L'inscription de l'application n'est plus reconnue. "
-                                       "Relancez la connexion dans les réglages de l'extension (ou : python -m moteur connexion)",
+                                       "Relancez la connexion dans les réglages de l'extension.",
                                        details=code)
-            raise ConnexionRefusee(details=f"HTTP {r.status_code} {code}".strip())
+            raise ConnexionRefusee(details=_detail(r, code))
         try:
             corps = r.json()
             acces = str(corps["access_token"])

@@ -6,6 +6,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import replace
+from pathlib import Path
 from urllib.parse import urlencode
 
 import httpx
@@ -156,12 +157,78 @@ def test_reconnexion_autre_compte_refusee(cle, jwks, coffre, compte):
     assert coffre.lire() == compte
 
 
-def test_echange_code_perime(cle, jwks, coffre):
-    _, obtenir_retour = _serveur_openai(cle, jwks)
-    http = client(lambda r: httpx.Response(400, json={"error": "invalid_grant"}))
-    with pytest.raises(ConnexionRefusee):
-        se_connecter(http, coffre, "urn:uuid:x", obtenir_retour)
-    assert coffre.lire() is None
+def _serveur_qui_refuse(cle, jwks, refus: int, vus: list):
+    """Refuse les `refus` premiers échanges de code (invalid_grant), accepte les suivants."""
+    etat = {"echanges": 0, "urls": []}
+
+    def obtenir_retour(url):
+        q = requete(url)
+        etat["urls"].append(url)
+        etat["nonce"] = q["nonce"]
+        retour = {"code": f"code-{len(etat['urls'])}", "state": q["state"]}
+        if q["client_id"] == "dynamic_agent_client":
+            retour["client_id"] = "oaiapp_123"
+        return f"{q['redirect_uri']}?{urlencode(retour)}"
+
+    def gerer(r: httpx.Request):
+        vus.append(r)
+        if str(r.url) == JWKS:
+            return httpx.Response(200, json=jwks)
+        etat["echanges"] += 1
+        if etat["echanges"] <= refus:
+            return httpx.Response(400, headers={"x-request-id": "req-42"},
+                                  json={"error": "invalid_grant",
+                                        "error_description": "Invalid authorization code"})
+        return httpx.Response(200, json={
+            "access_token": "acces-1", "refresh_token": "renouvellement-1",
+            "id_token": id_token(cle, nonce=etat["nonce"]), "expires_in": 3600, "scope": TOUTES})
+
+    return client(gerer), obtenir_retour, etat
+
+
+def test_code_refuse_on_relance_une_fois_avec_l_identifiant_attribue(cle, jwks, coffre):
+    # Doc OpenAI : sur invalid_grant, abandonner le code et refaire une autorisation neuve
+    # avec l'identifiant d'application attribué à cette tentative.
+    vus = []
+    http, obtenir_retour, etat = _serveur_qui_refuse(cle, jwks, refus=1, vus=vus)
+    ids = se_connecter(http, coffre, "urn:uuid:x", obtenir_retour)
+    assert ids.client_id == "oaiapp_123" and ids.access_token == "acces-1"
+    assert len(etat["urls"]) == 2
+    deuxieme = requete(etat["urls"][1])
+    assert deuxieme["client_id"] == "oaiapp_123" and "agent_name_hint" not in deuxieme
+    assert deuxieme["state"] != requete(etat["urls"][0])["state"]
+    echanges = [formulaire(r) for r in vus if str(r.url) == JETON]
+    assert [e["code"] for e in echanges] == ["code-1", "code-2"]
+    assert echanges[1]["client_id"] == "oaiapp_123"
+
+
+def test_code_refuse_deux_fois_message_clair_et_identifiant_garde(cle, jwks, coffre, caplog):
+    vus = []
+    http, obtenir_retour, etat = _serveur_qui_refuse(cle, jwks, refus=5, vus=vus)
+    with caplog.at_level("WARNING", logger="moteur"):
+        with pytest.raises(ConnexionRefusee) as erreur:
+            se_connecter(http, coffre, "urn:uuid:x", obtenir_retour)
+    message = str(erreur.value)
+    assert "python" not in message and "réglages de l'extension" in message
+    assert "invalid_grant" in message and "Invalid authorization code" in message
+    assert len(etat["urls"]) == 2
+    garde = coffre.lire()
+    assert garde.client_id == "oaiapp_123" and not garde.access_token and not garde.refresh_token
+    journal = caplog.text
+    assert "invalid_grant" in journal and "req-42" in journal and "400" in journal
+    assert "code-1" not in journal and "code-2" not in journal
+
+
+def test_adresse_d_autorisation_entierement_encodee():
+    t = preparer_tentative(None)
+    url = url_autorisation(t, "urn:uuid:x", None)
+    assert "redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback" in url
+
+
+def test_aucun_message_ne_renvoie_a_la_ligne_de_commande():
+    racine = Path(__file__).resolve().parent.parent / "moteur"
+    for nom in ("erreurs.py", "oauth.py", "chatgpt.py", "service.py", "travaux.py", "serveur.py"):
+        assert "python -m moteur" not in (racine / nom).read_text(encoding="utf-8"), nom
 
 
 def test_jeton_encore_valide_sans_appel(coffre, compte):
