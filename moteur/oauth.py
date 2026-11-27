@@ -277,7 +277,10 @@ def jeton_valide(http: httpx.Client, coffre: Coffre, forcer: bool = False) -> st
     """Jeton d'accès utilisable, renouvelé s'il expire dans moins de 5 minutes ou si `forcer`."""
     with coffre.verrou():
         ids = coffre.lire()
-        if ids is None or not (ids.access_token or ids.refresh_token):
+        if ids is None:
+            raise ReconnexionNecessaire("Aucun compte ChatGPT n'est connecté sur ce poste. "
+                                        "Connectez-vous avec : python -m moteur connexion")
+        if not (ids.access_token or ids.refresh_token):
             raise ReconnexionNecessaire()
         if DROIT_ABONNEMENT not in ids.portees:
             raise AbonnementNonActive()

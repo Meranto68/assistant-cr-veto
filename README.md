@@ -18,3 +18,25 @@ python -m venv .venv
 pip install -e ".[dev]"
 pytest
 ```
+
+## Connexion à ChatGPT
+
+Il faut un abonnement ChatGPT **Plus ou Pro** : seuls ces abonnés peuvent utiliser leur abonnement depuis une autre application. Aucune clé API n'est utilisée.
+
+```bash
+python -m moteur connexion          # ouvre le navigateur, puis revient tout seul
+python -m moteur connexion --coller # Codespaces ou autre machine : coller l'adresse de retour
+python -m moteur bonjour            # essai : ChatGPT répond une phrase
+python -m moteur modeles            # modèles disponibles pour ce compte
+python -m moteur deconnexion        # se déconnecter (--oublier pour changer de compte)
+```
+
+Avec `--coller`, la page de fin de connexion ne s'affiche pas (« impossible d'accéder au site ») : c'est normal. Copiez l'adresse complète de cette page et collez-la dans le terminal.
+
+Avant toute utilisation réelle :
+
+- désactiver l'utilisation des échanges pour l'entraînement dans ChatGPT, Paramètres, Gestion des données ;
+- **un compte ChatGPT pour une seule personne** : les conditions d'OpenAI interdisent de partager son compte ;
+- prévenir les propriétaires et faire valider l'usage par le cabinet et son référent RGPD.
+
+Les jetons de connexion sont rangés dans le dossier de données du poste (`%LOCALAPPDATA%\AssistantCRVeto` sous Windows, chiffrés pour la session ; `~/.local/share/assistant-cr-veto` ailleurs, lisibles par le seul utilisateur), jamais dans le dépôt. La variable `MOTEUR_DONNEES` permet de choisir un autre dossier.
