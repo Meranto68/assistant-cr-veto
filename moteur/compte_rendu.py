@@ -68,7 +68,8 @@ def analyser(reponse: str) -> CompteRendu:
     if not isinstance(anamnese, str) or not isinstance(clinique, str):
         raise ReponseInvalide(details="champ anamnese ou clinique absent")
     doutes = []
-    for d in donnees.get("doutes") or []:
+    liste = donnees.get("doutes")
+    for d in liste if isinstance(liste, list) else []:
         if not isinstance(d, dict) or not d.get("raison"):
             continue
         doutes.append(Doute(_champ(d.get("champ")), str(d.get("extrait") or ""),

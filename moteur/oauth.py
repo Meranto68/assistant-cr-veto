@@ -256,6 +256,8 @@ def se_connecter(http: httpx.Client, coffre: Coffre, id_poste: str,
             "Pour changer de compte : python -m moteur deconnexion --oublier, puis connexion.")
 
     portees = _portees(corps.get("scope")) or _portees(_parametres(url_retour).get("scope"))
+    if "scope" not in corps and "scope" not in _parametres(url_retour):
+        portees = tuple(PORTEES.split())     # RFC 6749 §5.1 : absent = accordé tel que demandé
     ids = Identifiants(
         client_id=client_id,
         email=str(revendications.get("email", "")),

@@ -1,3 +1,5 @@
+import pytest
+
 from moteur.anonymat import anonymiser
 from moteur.consultation import NomsPrives
 from outils import consultation, textes
@@ -86,3 +88,28 @@ def test_consultation_d_origine_intacte():
     c = consultation(["Filou"], animal=("Filou",))
     anonymiser(c)
     assert c.segments[0].texte == "Filou" and c.noms.animal == ("Filou",)
+
+
+def test_particules_des_noms_jamais_retirees():
+    propre, _ = anonymiser(consultation(["Je donne des gouttes et les comprimés de Bois"],
+                                        proprietaire=("Martin des Bois", "Les Ormes")))
+    assert propre.segments[0].texte == "Je donne des gouttes et les comprimés de [propriétaire]"
+
+
+@pytest.mark.parametrize("nom, phrase", [
+    ("Chocolat", "A-t-il mangé du chocolat ? Le chocolat est toxique."),
+    ("Gris", "pelage gris, robe grise"),
+    ("Petit", "un petit nodule"),
+    ("Marron", "selles marron"),
+])
+def test_nom_qui_est_un_mot_courant_garde_le_mot(nom, phrase):
+    propre, avertissements = anonymiser(consultation([phrase], animal=(nom,)))
+    assert propre.segments[0].texte == phrase
+    assert any(nom in a for a in avertissements)
+
+
+def test_nom_retire_en_minuscule_signale():
+    propre, avertissements = anonymiser(consultation(["il a mangé un biscuit"],
+                                                     animal=("Biscuit",)))
+    assert propre.segments[0].texte == "il a mangé un [animal]"
+    assert avertissements == ("« biscuit » retiré comme nom : vérifier le texte",)

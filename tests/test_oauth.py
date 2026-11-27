@@ -114,6 +114,8 @@ def _serveur_openai(cle, jwks, scope=TOUTES, sujet="utilisateur-1", vus=None):
                 "id_token": id_token(cle, nonce=etat["nonce"], sub=sujet),
                 "token_type": "Bearer", "expires_in": 3600, "scope": scope,
             }
+            if scope is None:
+                del corps["scope"]
             return httpx.Response(200, json=corps)
         return httpx.Response(404)
 
@@ -308,3 +310,11 @@ def test_attendre_retour():
 def test_attendre_retour_delai_depasse():
     with pytest.raises(ConnexionRefusee):
         attendre_retour(_port_libre(), delai_s=0.3)
+
+
+def test_connexion_sans_champ_scope_vaut_droits_demandes(cle, jwks, coffre):
+    """RFC 6749 §5.1 : scope peut manquer quand il est identique à la demande."""
+    http, obtenir_retour = _serveur_openai(cle, jwks, scope=None)
+    ids = se_connecter(http, coffre, "urn:uuid:x", obtenir_retour)
+    assert "chatgpt.tokens.use.direct" in ids.portees
+    assert jeton_valide(http, coffre) == "acces-1"

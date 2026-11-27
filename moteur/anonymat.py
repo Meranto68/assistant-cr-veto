@@ -15,7 +15,11 @@ ETIQUETTES = {"animal": "[animal]", "proprietaire": "[propriétaire]",
               "veterinaire": "[vétérinaire]"}
 NUMERO = "[numéro]"
 MOTS_COURANTS = frozenset({"rose", "noir", "noire", "blanc", "blanche", "roux", "rousse", "puce",
-                           "tic", "fauve", "caramel", "noisette"})
+                           "tic", "fauve", "caramel", "noisette", "gris", "grise", "brun", "brune",
+                           "marron", "chocolat", "petit", "petite", "berger", "sable", "cannelle",
+                           "reglisse", "bijou"})
+PARTICULES = frozenset({"de", "du", "des", "la", "le", "les", "van", "von", "der", "den", "del",
+                        "da", "di", "dos", "das", "el", "al"})
 LONGUEUR_MIN_PARTIE = 3
 
 _IDENTIFICATION = re.compile(r"(?<!\d)(?:\d[  .]?){14}\d(?!\d)")
@@ -47,7 +51,8 @@ def _termes(noms: NomsPrives) -> list[tuple[str, str]]:
             if not nom:
                 continue
             candidats = [nom] + [p for p in re.split(r"[\s\-'’]+", nom)
-                                 if len(p) >= LONGUEUR_MIN_PARTIE]
+                                 if len(p) >= LONGUEUR_MIN_PARTIE
+                                 and _plier(p)[0] not in PARTICULES]
             for candidat in candidats:
                 plie = _plier(candidat)[0]
                 if plie:
@@ -55,7 +60,7 @@ def _termes(noms: NomsPrives) -> list[tuple[str, str]]:
     return sorted(termes.items(), key=lambda t: -len(t[0]))
 
 
-def _remplacer_noms(texte: str, termes: list[tuple[str, str]]) -> str:
+def _remplacer_noms(texte: str, termes: list[tuple[str, str]], avertir: list[str]) -> str:
     if not texte or not termes:
         return texte
     plie, positions = _plier(texte)
@@ -69,14 +74,18 @@ def _remplacer_noms(texte: str, termes: list[tuple[str, str]]) -> str:
                 continue
             if any(debut < f and d < fin for d, f, _ in pris):
                 continue
+            if not texte[debut].isupper():
+                message = f"« {texte[debut:fin]} » retiré comme nom : vérifier le texte"
+                if message not in avertir:
+                    avertir.append(message)
             pris.append((debut, fin, etiquette))
     for debut, fin, etiquette in sorted(pris, reverse=True):
         texte = texte[:debut] + etiquette + texte[fin:]
     return texte
 
 
-def _nettoyer(texte: str, termes: list[tuple[str, str]]) -> str:
-    texte = _remplacer_noms(texte, termes)
+def _nettoyer(texte: str, termes: list[tuple[str, str]], avertir: list[str]) -> str:
+    texte = _remplacer_noms(texte, termes, avertir)
     texte = _IDENTIFICATION.sub(NUMERO, texte)
     return _TELEPHONE.sub(NUMERO, texte)
 
@@ -101,13 +110,15 @@ def _avertissements(noms: NomsPrives) -> tuple[str, ...]:
 def anonymiser(c: Consultation) -> tuple[Consultation, tuple[str, ...]]:
     """Copie sans noms connus, numéros d'identification, téléphones ni prix ; et avertissements."""
     termes = _termes(c.noms)
+    avertir: list[str] = list(_avertissements(c.noms))
     valeurs = {}
     for champ in fields(Fiche):
         valeur = getattr(c.fiche, champ.name)
         if champ.name == "lignes_facture":
-            valeurs[champ.name] = tuple(_nettoyer(_sans_montant(l), termes) for l in valeur)
+            valeurs[champ.name] = tuple(_nettoyer(_sans_montant(l), termes, avertir)
+                                        for l in valeur)
         else:
-            valeurs[champ.name] = _nettoyer(valeur, termes)
-    segments = tuple(replace(s, texte=_nettoyer(s.texte, termes)) for s in c.segments)
+            valeurs[champ.name] = _nettoyer(valeur, termes, avertir)
+    segments = tuple(replace(s, texte=_nettoyer(s.texte, termes, avertir)) for s in c.segments)
     copie = replace(c, fiche=Fiche(**valeurs), segments=segments, noms=NomsPrives())
-    return copie, _avertissements(c.noms)
+    return copie, tuple(avertir)

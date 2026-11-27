@@ -145,7 +145,7 @@ def test_un_doute_par_ligne_et_par_raison_avec_la_ligne_en_extrait():
                                   "Chiffre introuvable dans l'enregistrement")]
 
 
-def test_compte_rendu_conforme_sans_doute():
+def test_compte_rendu_conforme_seule_la_posologie_signalee():
     c = consultation(
         autre="il se gratte l'oreille gauche depuis cinq jours, il s'est baigné le week-end",
         veto="poids douze virgule quatre kilos, température trente-huit virgule six, fréquence "
@@ -158,7 +158,9 @@ def test_compte_rendu_conforme_sans_doute():
         "T 38,6 °C, FC 110\nNEC, FR, muqueuses : non mentionné\n\n"
         "Conduit auditif gauche rouge, cérumen brun\nOtite externe gauche\n\n"
         "Gouttes auriculaires 1 fois par jour pendant 7 jours\n\nContrôle dans 10 jours")
-    assert controler(cr, c) == ()
+    assert controler(cr, c) == (Doute("clinique",
+                                      "Gouttes auriculaires 1 fois par jour pendant 7 jours",
+                                      "Poids ou dose : à vérifier"),)
 
 
 def test_article_un_pas_pris_pour_un_chiffre():
@@ -188,3 +190,104 @@ def test_hypothese_du_proprietaire_reformulee_signalee():
                            "peut-être une gastro")
     assert "Semble venir d'une autre personne" in raisons(
         "Possible gastro-entérite par ingestion dans la poubelle", c)
+
+
+# --- Relecture finale : doses écrites autrement, chiffres en contexte, « normal », reformulations
+
+@pytest.mark.parametrize("ligne", [
+    "Méloxicam ½ comprimé par jour", "Méloxicam un demi-comprimé par jour",
+    "un quart de comprimé", "1/4 de comprimé", "Fortekor 2 gélules", "deux gélules",
+    "Injection 2 cc", "Chlorhexidine 2 % en bain", "1 capsule", "2 bouffées", "1 ampoule",
+    "3 unités", "2 doses", "1 flacon"])
+def test_doses_ecrites_autrement(ligne):
+    assert "Poids ou dose : à vérifier" in raisons(ligne, consultation(veto="deux un quatre trois"))
+
+
+def test_poids_sans_unite_signale():
+    c = consultation(veto="poids douze virgule quatre kilos")
+    assert "Poids ou dose : à vérifier" in raisons("Poids 12,4", c)
+
+
+@pytest.mark.parametrize("ligne", ["Gouttes 1 fois par jour pendant 10 jours",
+                                   "Gouttes deux fois par jour", "Toutes les 8 heures",
+                                   "Pendant deux semaines"])
+def test_posologie_toujours_signalee(ligne):
+    c = consultation(veto="une fois par jour pendant sept jours, toutes les huit heures, dix jours")
+    assert "Poids ou dose : à vérifier" in raisons(ligne, c)
+
+
+DIFFERENTE = "Valeur différente de celle dite par le vétérinaire"
+
+
+def test_frequences_inversees_signalees():
+    c = consultation(veto="fréquence cardiaque cent dix, fréquence respiratoire trente")
+    assert DIFFERENTE in raisons("FC 30, FR 110", c)
+    assert raisons("FC 110, FR 30", c) == set()
+
+
+def test_temperature_corrigee_derniere_valeur():
+    c = consultation(veto="température trente-neuf deux, non pardon, trente-huit six")
+    assert DIFFERENTE in raisons("T 39,2 °C", c)
+    assert raisons("T 38,6 °C", c) == set()
+
+
+def test_temperature_arrondie_signalee():
+    c = consultation(veto="température trente-huit six")
+    assert DIFFERENTE in raisons("T 38 °C", c)
+
+
+def test_poids_du_jour_controle_contre_la_pesee():
+    c = consultation(veto="sur la balance : treize virgule huit kilos, deux comprimés")
+    assert DIFFERENTE in raisons("Poids 2 kg", c)
+
+
+def test_duree_differente_signalee():
+    c = consultation(veto="diète de douze heures, deux milligrammes par kilo")
+    assert DIFFERENTE in raisons("Diète 2 jours", c)
+    assert DIFFERENTE not in raisons("Diète 12 heures", c)
+
+
+def test_valeur_avec_la_meme_unite_acceptee():
+    c = consultation(veto="contrôle dans dix jours")
+    assert raisons("Contrôle dans 10 jours", c) == set()
+    assert raisons("Contrôle dans 10 j", c) == set()
+
+
+def test_normal_accepte_seulement_pour_l_appareil_dit():
+    c = consultation(veto="auscultation cardiaque normale, je regarde l'oreille")
+    assert "« Normal » non dit par le vétérinaire" in raisons("Yeux : RAS", c)
+    assert "« Normal » non dit par le vétérinaire" in raisons("Abdomen normal", c)
+    assert "« Normal » non dit par le vétérinaire" in raisons("Oreilles : RAS", c)
+    assert raisons("Auscultation cardiaque normale", c) == set()
+
+
+@pytest.mark.parametrize("ligne", ["Suspicion de gastro-entérite",
+                                   "Vomissements répétés depuis la veille",
+                                   "Ingestion de chocolat la veille"])
+def test_paroles_du_proprietaire_reformulees_signalees(ligne):
+    c = consultation(veto="abdomen souple, un peu sensible",
+                     autre="elle vomit depuis hier soir, elle a mangé du chocolat, "
+                           "peut-être une gastro")
+    assert "Semble venir d'une autre personne" in raisons(ligne, c)
+
+
+def test_bon_compte_rendu_des_pieges_seulement_les_doutes_attendus():
+    from moteur.anonymat import anonymiser
+    from moteur.consultation import charger
+    from pathlib import Path
+
+    c, _ = anonymiser(charger(Path(__file__).resolve().parent.parent / "exemples" / "03_pieges.json"))
+    cr = CompteRendu(
+        "Vomit depuis hier soir, 4 fois\nA peut-être mangé quelque chose dans la poubelle\n"
+        "(rapporté par le propriétaire)",
+        "Poids 13,8 kg\nT 39,2 °C\nMuqueuses rose pâle\n"
+        "Abdomen souple, un peu sensible en région crâniale, pas de masse palpée\n\n"
+        "Prise de sang proposée, refusée par le propriétaire (attendre)\n\n"
+        "Maropitant 1 mg/kg en sous-cutanée\n\n"
+        "Diète de 12 heures puis alimentation digestive en petites quantités\n"
+        "Revenir si vomissements ou abattement")
+    assert {(d.extrait, d.raison) for d in controler(cr, c)} == {
+        ("Poids 13,8 kg", "Poids ou dose : à vérifier"),
+        ("T 39,2 °C", "Chiffre dit par une voix incertaine"),
+        ("Maropitant 1 mg/kg en sous-cutanée", "Poids ou dose : à vérifier"),
+    }

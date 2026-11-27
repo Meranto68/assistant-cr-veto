@@ -139,3 +139,9 @@ def test_avertissement_devient_un_doute():
         {"champ": "clinique", "extrait": "b", "raison": "r"}]})))
     assert cr.doutes == (Doute("general", "", "« Rose » est aussi un mot courant : vérifier le texte"),
                          Doute("clinique", "b", "r"))
+
+
+@pytest.mark.parametrize("doutes", [3, True, "texte", {"champ": "clinique"}])
+def test_doutes_qui_ne_sont_pas_une_liste(doutes):
+    cr = analyser(json.dumps({"anamnese": "a", "clinique": "b", "doutes": doutes}))
+    assert cr == CompteRendu("a", "b")

@@ -98,7 +98,9 @@ class Coffre:
         self.dossier.mkdir(parents=True, exist_ok=True)
         contenu = _proteger(json.dumps(asdict(ids)).encode("utf-8"))
         temporaire = self.dossier / (FICHIER + ".tmp")
-        descripteur = os.open(temporaire, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        # O_BINARY : sous Windows, sans lui, chaque octet 0x0A devient 0x0D 0x0A.
+        drapeaux = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0)
+        descripteur = os.open(temporaire, drapeaux, 0o600)
         with os.fdopen(descripteur, "wb") as f:
             f.write(contenu)
         if sys.platform != "win32":

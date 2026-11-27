@@ -71,3 +71,18 @@ def test_verrou_abandonne_repris(tmp_path):
 def test_identifiants_portees_en_tuple(coffre):
     coffre.ecrire(Identifiants(client_id="c", email="e", sujet="s", portees=("a", "b")))
     assert coffre.lire().portees == ("a", "b")
+
+
+def test_coffre_ecrit_en_binaire_sous_windows(coffre, compte, monkeypatch):
+    """Sous Windows, os.open sans O_BINARY transforme chaque octet 0x0A en 0x0D 0x0A."""
+    monkeypatch.setattr(os, "O_BINARY", 0x40000000, raising=False)
+    vrai_open = os.open
+    drapeaux = []
+
+    def espion(chemin, flags, *args, **kwargs):
+        drapeaux.append(flags)
+        return vrai_open(chemin, flags & ~0x40000000, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", espion)
+    coffre.ecrire(compte)
+    assert drapeaux and all(f & 0x40000000 for f in drapeaux)
