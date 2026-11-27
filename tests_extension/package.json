@@ -1,0 +1,11 @@
+{
+  "name": "tests-extension",
+  "description": "Tests de l'extension (Node + jsdom)",
+  "scripts": {
+    "test": "node --test --test-force-exit"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  },
+  "private": true
+}

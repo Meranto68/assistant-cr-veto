@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "Assistant compte rendu véto",
+  "version": "0.2.0",
+  "description": "Écoute la consultation et remplit l'Anamnèse et la Clinique de VetoPartner, à relire avant de valider.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjHDCuW5RPjW5tRdn+wxirp6SGlmfX0IU7Ty5VLRKbGlkGPusevfT4kumWZGpzDCyfKiK1W2Q+NCvmL3ftEeljnnKW4MLSaRWz2YND+q1yw12x2dPWKo7dvejJW3KNH79UeSFFse7q8Z6FH18XmpEsMP4UOclx3Oynawh081n4DggOwMtFYNoZ0MqwV3pbFATjqMNoTP1l6WkoAjmc00/n+/r6DPtXiqmlW0Bb1jJSyAXUlo9HmqGDd4DfZvkrtXBRzhbiiK2CvRzEIut99yJluDT+2/tSTEckv3/o8YCMo1EB3uQpALENVTMkBMflID3mjruD5IED5CFoH2KDdoXOwIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage",
+    "scripting",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:47811/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Assistant compte rendu véto",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icones/icone16.png",
+      "32": "icones/icone32.png"
+    }
+  },
+  "options_page": "reglages.html",
+  "icons": {
+    "16": "icones/icone16.png",
+    "48": "icones/icone48.png",
+    "128": "icones/icone128.png"
+  }
+}

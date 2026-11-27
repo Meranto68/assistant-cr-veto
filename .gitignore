@@ -8,3 +8,4 @@ jetons*
 .pytest_cache/
 build/
 dist/
+node_modules/

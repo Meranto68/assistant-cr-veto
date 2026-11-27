@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Réglages – Assistant compte rendu véto</title>
+  <style>
+    body { font: 15px system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; color: #1d2b2c; }
+    h1 { font-size: 22px; } h2 { font-size: 17px; margin-top: 28px; border-bottom: 1px solid #d6e2e3; padding-bottom: 4px; }
+    .ok { color: #17663a; } .ko { color: #a3261b; } .note { color: #55656a; font-size: 13px; }
+    button { padding: 7px 12px; font: inherit; border: 1px solid #1f6f78; border-radius: 6px; background: #fff;
+             color: #1f6f78; cursor: pointer; margin: 4px 6px 4px 0; }
+    button.principal { background: #1f6f78; color: #fff; }
+    select { font: inherit; padding: 5px; min-width: 320px; }
+    label { display: block; margin: 8px 0; }
+    li { margin: 6px 0; }
+  </style>
+</head>
+<body>
+  <h1>Assistant compte rendu véto : réglages</h1>
+  <p class="note">À faire une fois sur chaque PC. Les réglages sont gardés sur ce PC.</p>
+
+  <h2>1. Moteur</h2>
+  <p id="moteur">Vérification…</p>
+
+  <h2>2. Compte ChatGPT</h2>
+  <p class="note">Abonnement Plus ou Pro. Un compte pour une seule personne. Pensez à désactiver
+    l'utilisation de vos échanges pour l'entraînement (ChatGPT, Paramètres, Gestion des données).</p>
+  <p id="chatgpt"></p>
+  <button id="connexion" class="principal">Se connecter à ChatGPT</button>
+  <button id="deconnexion">Se déconnecter</button>
+
+  <h2>3. Micro</h2>
+  <label>Micro utilisé :
+    <select id="micros"></select>
+  </label>
+  <label><input type="checkbox" id="porte" checked> Porté par le vétérinaire (micro-cravate, casque)</label>
+  <p class="note">Porté : la voix du véto se distingue par son volume (conseillé). Posé sur la table ou
+    intégré au PC : tout est à vérifier, plus de passages signalés.</p>
+  <button id="choisir" class="principal">Enregistrer ce micro</button>
+  <button id="essai">Essai : parlez 5 secondes</button>
+  <p id="micro"></p>
+
+  <h2>4. Transcription</h2>
+  <label><input type="radio" name="modele" value="turbo"> Précise (conseillée) : télécharge environ 1,6 Go la première fois</label>
+  <label><input type="radio" name="modele" value="small"> Rapide : pour un PC lent, moins juste sur les mots médicaux</label>
+  <p id="modele"></p>
+
+  <h2>5. Page VetoPartner</h2>
+  <p class="note">Ouvrez une consultation dans VetoPartner, cliquez sur l'icône de l'extension puis sur
+    « Utiliser sur ce site ». Un panneau apparaît : « Configurer la page » vous fait cliquer une fois sur
+    chaque élément utile (Anamnèse, Clinique, nom de l'animal…).</p>
+  <ul id="sites"></ul>
+
+  <h2>Avant les vraies consultations</h2>
+  <ul>
+    <li>Prévenir les propriétaires que la consultation est écoutée.</li>
+    <li>Faire valider l'usage par le cabinet et son référent RGPD.</li>
+    <li>Toujours relire le compte rendu avant de cliquer sur « Valider ».</li>
+  </ul>
+  <script type="module" src="reglages.js"></script>
+</body>
+</html>

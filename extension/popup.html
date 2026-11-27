@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Assistant compte rendu véto</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; margin: 0; padding: 14px; width: 300px; color: #1d2b2c; }
+    h1 { font-size: 15px; margin: 0 0 10px; }
+    p { margin: 6px 0; }
+    .ok { color: #17663a; } .ko { color: #a3261b; }
+    button { display: block; width: 100%; margin-top: 10px; padding: 8px; font: inherit;
+             border: 1px solid #1f6f78; border-radius: 6px; background: #fff; color: #1f6f78; cursor: pointer; }
+    button.principal { background: #1f6f78; color: #fff; }
+    button[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Assistant compte rendu véto</h1>
+  <p id="moteur">Moteur : vérification…</p>
+  <p id="chatgpt"></p>
+  <p id="micro"></p>
+  <p id="site"></p>
+  <button id="activer" class="principal" hidden>Utiliser sur ce site (VetoPartner)</button>
+  <button id="reglages">Réglages</button>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
