@@ -1,7 +1,11 @@
 """API locale du moteur pour l'extension. Reste sur le PC et n'accepte que l'extension.
 
-Refus si l'en-tête Host n'est pas local (attaque par rebond DNS) ou si l'en-tête Origin
-n'est pas celui de l'extension (un site web ne peut pas imiter cet en-tête).
+Refus si l'en-tête Host n'est pas local (attaque par rebond DNS). Ensuite :
+- un envoi (POST) doit venir de l'extension (en-tête Origin) : un site web ne peut pas l'imiter ;
+- une lecture (GET) doit porter l'en-tête Origin de l'extension ou le jeton secret du moteur.
+  Chrome n'envoie pas Origin sur les lectures d'une extension autorisée sur l'adresse ;
+  l'extension demande donc d'abord le jeton par un envoi (POST /jeton), qui, lui, porte Origin.
+  Un site web ne peut ni obtenir le jeton ni ajouter l'en-tête sans l'accord du moteur.
 Aucun contenu de consultation n'est écrit dans un journal.
 """
 
@@ -9,7 +13,9 @@ from __future__ import annotations
 
 import json
 import logging
+import hmac
 import re
+import secrets
 import socket
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +28,8 @@ PORT = 47811
 ID_EXTENSION = "cdchlbnniajllbbennblcaphjogmkdkg"
 ORIGINES = frozenset({f"chrome-extension://{ID_EXTENSION}"})
 TAILLE_MAX = 1_000_000
+ENTETE_JETON = "X-Assistant-Jeton"
+DOSSIER_EXTENSION = r"%LOCALAPPDATA%\Programs\AssistantCRVeto\extension"
 _ID = r"([0-9a-f]{32})"
 
 journal = logging.getLogger("moteur")
@@ -91,7 +99,16 @@ class _Serveur(ThreadingHTTPServer):
         super().server_bind()
 
 
-def creer_serveur(moteur: Moteur, port: int = PORT, origines=ORIGINES) -> ThreadingHTTPServer:
+class _Refus(Exception):
+    def __init__(self, message: str, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def creer_serveur(moteur: Moteur, port: int = PORT, origines=ORIGINES,
+                  jeton: str | None = None) -> ThreadingHTTPServer:
+    jeton = jeton or secrets.token_hex(32)
+
     class Gestionnaire(BaseHTTPRequestHandler):
         server_version = "AssistantCRVeto"
         timeout = 30
@@ -106,6 +123,26 @@ def creer_serveur(moteur: Moteur, port: int = PORT, origines=ORIGINES) -> Thread
                 return None
             origine = self.headers.get("Origin", "")
             return origine if origine in origines else None
+
+        def _autoriser(self, methode: str) -> str | None:
+            """Origine à renvoyer à l'extension (ou None si elle n'a pas envoyé Origin) ; _Refus sinon."""
+            origine = self._origine_autorisee()
+            if origine is not None:
+                return origine
+            vrai_port = self.server.server_address[1]
+            if self.headers.get("Host", "") not in {f"127.0.0.1:{vrai_port}", f"localhost:{vrai_port}"}:
+                raise _Refus("Origine refusée : seule l'extension peut parler au moteur.")
+            recue = self.headers.get("Origin")
+            if recue and recue.startswith(("chrome-extension://", "extension://")):
+                raise _Refus("Extension refusée : ce n'est pas celle installée avec le moteur. Dans "
+                             "chrome://extensions, retirez-la puis chargez le dossier « extension » du "
+                             f"programme installé ({DOSSIER_EXTENSION}).")
+            if recue or methode != "GET":
+                raise _Refus("Origine refusée : seule l'extension peut parler au moteur.")
+            fourni = self.headers.get(ENTETE_JETON, "")
+            if not fourni or not hmac.compare_digest(fourni.encode(), jeton.encode()):
+                raise _Refus("Accès refusé : jeton de l'extension absent ou périmé.", code="jeton")
+            return None
 
         def _repondre(self, statut: int, donnees, origine: str | None) -> None:
             corps = b"" if donnees is None else json.dumps(donnees, ensure_ascii=False).encode()
@@ -128,18 +165,25 @@ def creer_serveur(moteur: Moteur, port: int = PORT, origines=ORIGINES) -> Thread
             self.send_response(204)
             self.send_header("Access-Control-Allow-Origin", origine)
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Headers", f"Content-Type, {ENTETE_JETON}")
             self.send_header("Access-Control-Max-Age", "600")
             self.send_header("Content-Length", "0")
             self.end_headers()
 
         def _traiter(self, methode: str) -> None:
-            origine = self._origine_autorisee()
-            if origine is None:
-                self._repondre(403, {"erreur": "Origine refusée : seule l'extension peut parler "
-                                               "au moteur."}, None)
+            try:
+                origine = self._autoriser(methode)
+            except _Refus as refus:
+                reponse = {"erreur": str(refus)}
+                if refus.code:
+                    reponse["code"] = refus.code
+                self._repondre(403, reponse, None)
                 return
             adresse = urlsplit(self.path)
+            if methode == "POST" and adresse.path == "/jeton":
+                # Seulement par un envoi portant l'Origin de l'extension (vérifié ci-dessus).
+                self._repondre(200, {"jeton": jeton}, origine)
+                return
             requete = {k: v[0] for k, v in parse_qs(adresse.query).items()}
             corps: dict = {}
             if methode == "POST":

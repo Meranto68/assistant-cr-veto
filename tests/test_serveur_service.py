@@ -1,3 +1,4 @@
+import re
 import threading
 
 import httpx
@@ -89,6 +90,52 @@ def test_origine_refusee(serveur):
         entetes = {"Origin": origine} if origine else {}
         r = httpx.get(str(client.base_url) + "/etat", headers=entetes)
         assert r.status_code == 403 and "refus" in r.json()["erreur"]
+
+
+def test_lecture_sans_origine_avec_le_jeton(serveur):
+    # Le vrai Chrome n'envoie pas « Origin » sur les GET d'une extension qui a la permission
+    # de l'adresse : l'extension se fait d'abord donner un jeton par un POST (toujours avec Origin).
+    client, _, _ = serveur
+    base = str(client.base_url)
+    r = httpx.get(base + "/etat")
+    assert r.status_code == 403 and r.json()["code"] == "jeton"
+    jeton = client.post("/jeton").json()["jeton"]
+    assert re.fullmatch(r"[0-9a-f]{64}", jeton)
+    r = httpx.get(base + "/micros", headers={"X-Assistant-Jeton": jeton})
+    assert r.status_code == 200 and r.json() == [{"nom": "Micro-cravate USB"}]
+    r = httpx.get(base + "/etat", headers={"X-Assistant-Jeton": "0" * 64})
+    assert r.status_code == 403 and r.json()["code"] == "jeton"
+
+
+def test_jeton_jamais_donne_hors_extension(serveur):
+    client, _, _ = serveur
+    base = str(client.base_url)
+    for origine in (None, "https://site-malveillant.example", "chrome-extension://autre"):
+        entetes = {"Origin": origine} if origine else {}
+        r = httpx.post(base + "/jeton", headers=entetes)
+        assert r.status_code == 403 and "jeton" not in r.json()
+
+
+def test_envoi_sans_origine_refuse_meme_avec_le_jeton(serveur):
+    client, moteur, _ = serveur
+    jeton = client.post("/jeton").json()["jeton"]
+    n = len(moteur.appels)
+    r = httpx.post(str(client.base_url) + f"/consultations/{'1' * 32}/effacer",
+                   headers={"X-Assistant-Jeton": jeton})
+    assert r.status_code == 403 and len(moteur.appels) == n
+
+
+def test_autre_extension_message_clair(serveur):
+    client, _, _ = serveur
+    r = httpx.get(str(client.base_url) + "/etat", headers={"Origin": "chrome-extension://abcdefgh"})
+    assert r.status_code == 403 and "dossier" in r.json()["erreur"]
+
+
+def test_preflight_accepte_l_entete_du_jeton(serveur):
+    client, _, _ = serveur
+    r = client.options("/etat", headers={"Access-Control-Request-Method": "GET",
+                                         "Access-Control-Request-Headers": "x-assistant-jeton"})
+    assert r.status_code == 204 and "X-Assistant-Jeton" in r.headers["access-control-allow-headers"]
 
 
 def test_hote_refuse(serveur):
@@ -226,7 +273,7 @@ def test_verifier_ecrit_le_resultat(tmp_path):
     from moteur.service import verifier
     code = verifier(tmp_path / "v.txt")
     texte = (tmp_path / "v.txt").read_text(encoding="utf-8")
-    assert texte.startswith("Assistant CR Veto 0.2.1") and "faster_whisper" in texte
+    assert texte.startswith("Assistant CR Veto 0.2.2") and "faster_whisper" in texte
     assert code == (1 if "ERREUR" in texte else 0)
 
 

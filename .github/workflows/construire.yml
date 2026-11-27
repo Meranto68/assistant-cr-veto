@@ -43,14 +43,21 @@ jobs:
           if ($code -ne 0) { throw "verifier a échoué" }
           $p = Start-Process $exe -ArgumentList "service" -PassThru -NoNewWindow
           Start-Sleep -Seconds 10
-          $r = Invoke-WebRequest http://127.0.0.1:47811/etat -UseBasicParsing -Headers @{ Origin = "chrome-extension://$env:ID_EXTENSION" }
-          Write-Output $r.Content
-          $micros = Invoke-WebRequest http://127.0.0.1:47811/micros -UseBasicParsing -Headers @{ Origin = "chrome-extension://$env:ID_EXTENSION" }
-          if ($micros.StatusCode -ne 200) { throw "la liste des micros a échoué" }
-          Write-Output "micros : $($micros.Content)"
+          # Comme le vrai Chrome : Origin sur les envois (POST) seulement, jeton sur les lectures (GET).
+          $origine = @{ Origin = "chrome-extension://$env:ID_EXTENSION" }
           $refus = $false
           try { Invoke-WebRequest http://127.0.0.1:47811/etat -UseBasicParsing | Out-Null } catch { $refus = $true }
-          if (-not $refus) { throw "le moteur répond sans l'origine de l'extension" }
+          if (-not $refus) { throw "le moteur répond à une lecture sans jeton" }
+          $refus = $false
+          try { Invoke-WebRequest http://127.0.0.1:47811/jeton -Method Post -UseBasicParsing | Out-Null } catch { $refus = $true }
+          if (-not $refus) { throw "le moteur donne son jeton sans l'origine de l'extension" }
+          $j = (Invoke-WebRequest http://127.0.0.1:47811/jeton -Method Post -UseBasicParsing -Headers $origine).Content | ConvertFrom-Json
+          $avecJeton = @{ 'X-Assistant-Jeton' = $j.jeton }
+          $r = Invoke-WebRequest http://127.0.0.1:47811/etat -UseBasicParsing -Headers $avecJeton
+          Write-Output $r.Content
+          $micros = Invoke-WebRequest http://127.0.0.1:47811/micros -UseBasicParsing -Headers $avecJeton
+          if ($micros.StatusCode -ne 200) { throw "la liste des micros a échoué" }
+          Write-Output "micros : $($micros.Content)"
           $second = Start-Process $exe -ArgumentList "service" -PassThru -NoNewWindow -Wait
           if ($second.ExitCode -ne 3) { throw "un second moteur a démarré (code $($second.ExitCode))" }
           Stop-Process -Id $p.Id -Force
