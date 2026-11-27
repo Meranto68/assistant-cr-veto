@@ -82,4 +82,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME (Get-ChildItem sortie\*).FullName --title "Assistant compte rendu véto $env:VERSION" --notes-file installateur\notes-version.md
+          $fichiers = (Get-ChildItem sortie\*).FullName
+          # La version peut avoir été créée à la main sur GitHub : on y ajoute alors les fichiers.
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:GITHUB_REF_NAME $fichiers --clobber
+          } else {
+            gh release create $env:GITHUB_REF_NAME $fichiers --title "Assistant compte rendu véto $env:VERSION" --notes-file installateur\notes-version.md
+          }
