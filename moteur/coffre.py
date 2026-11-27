@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import Iterator
 
 from .erreurs import ServiceIndisponible
+from .protection import deproteger as _deproteger
+from .protection import proteger as _proteger
 
 FICHIER = "jetons.bin"
 FICHIER_VERROU = "jetons.verrou"
@@ -32,43 +34,6 @@ class Identifiants:
     refresh_token: str = ""
     expire_le: float = 0.0              # secondes Unix
     portees: tuple[str, ...] = ()
-
-
-if sys.platform == "win32":  # pragma: no cover - testé seulement sous Windows
-    import ctypes
-    from ctypes import wintypes
-
-    class _Blob(ctypes.Structure):
-        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
-
-    _INTERFACE_INTERDITE = 0x01
-
-    def _appel_dpapi(nom: str, donnees: bytes) -> bytes:
-        # CryptProtectData et CryptUnprotectData ont la même forme d'appel :
-        # (entrée, description, entropie, réservé, invite, options, sortie).
-        fonction = getattr(ctypes.windll.crypt32, nom)
-        tampon = ctypes.create_string_buffer(donnees, len(donnees))
-        entree = _Blob(len(donnees), ctypes.cast(tampon, ctypes.POINTER(ctypes.c_char)))
-        sortie = _Blob()
-        if not fonction(ctypes.byref(entree), None, None, None, None,
-                        _INTERFACE_INTERDITE, ctypes.byref(sortie)):
-            raise ctypes.WinError()
-        try:
-            return ctypes.string_at(sortie.pbData, sortie.cbData)
-        finally:
-            ctypes.windll.kernel32.LocalFree(sortie.pbData)
-
-    def _proteger(donnees: bytes) -> bytes:
-        return _appel_dpapi("CryptProtectData", donnees)
-
-    def _deproteger(donnees: bytes) -> bytes:
-        return _appel_dpapi("CryptUnprotectData", donnees)
-else:
-    def _proteger(donnees: bytes) -> bytes:
-        return donnees
-
-    def _deproteger(donnees: bytes) -> bytes:
-        return donnees
 
 
 class Coffre:
