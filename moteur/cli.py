@@ -143,6 +143,11 @@ def _rediger(args: argparse.Namespace) -> int:
     return 0
 
 
+def _service():
+    from . import service
+    return service
+
+
 def _analyseur() -> argparse.ArgumentParser:
     analyseur = argparse.ArgumentParser(
         prog="python -m moteur",
@@ -165,6 +170,13 @@ def _analyseur() -> argparse.ArgumentParser:
     p.add_argument("fichier", help="fichier JSON de la consultation (voir exemples/)")
     p.add_argument("--modele", help="modèle à utiliser (par défaut le premier de la liste)")
     p.set_defaults(action=_rediger)
+    p = commandes.add_parser("service", help="lancer le moteur pour l'extension (arrière-plan)")
+    p.set_defaults(action=lambda args: _service().lancer_service())
+    p = commandes.add_parser("gardien", help="lancer le moteur et le relancer s'il s'arrête")
+    p.set_defaults(action=lambda args: _service().lancer_gardien())
+    p = commandes.add_parser("verifier", help="vérifier que les composants sont présents")
+    p.add_argument("--sortie", help="fichier où écrire le résultat")
+    p.set_defaults(action=lambda args: _service().verifier(args.sortie))
     return analyseur
 
 

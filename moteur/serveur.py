@@ -1,0 +1,163 @@
+"""API locale du moteur pour l'extension. Reste sur le PC et n'accepte que l'extension.
+
+Refus si l'en-tête Host n'est pas local (attaque par rebond DNS) ou si l'en-tête Origin
+n'est pas celui de l'extension (un site web ne peut pas imiter cet en-tête).
+Aucun contenu de consultation n'est écrit dans un journal.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Protocol
+from urllib.parse import parse_qs, urlsplit
+
+from .erreurs import ErreurMoteur
+
+PORT = 47811
+ID_EXTENSION = "cdchlbnniajllbbennblcaphjogmkdkg"
+ORIGINES = frozenset({f"chrome-extension://{ID_EXTENSION}"})
+TAILLE_MAX = 1_000_000
+_ID = r"([0-9a-f]{32})"
+
+journal = logging.getLogger("moteur")
+
+
+class Moteur(Protocol):
+    def etat(self) -> dict: ...
+    def micros(self) -> list[dict]: ...
+    def choisir_micro(self, nom: str, porte: bool) -> dict: ...
+    def essai_micro(self) -> dict: ...
+    def choisir_modele(self, nom: str) -> dict: ...
+    def connexion(self) -> dict: ...
+    def deconnexion(self) -> dict: ...
+    def demarrer(self, corps: dict) -> dict: ...
+    def terminer(self, ident: str) -> dict: ...
+    def consultation(self, ident: str) -> dict | None: ...
+    def consultations(self, cle: str) -> list[dict]: ...
+    def effacer(self, ident: str) -> dict: ...
+
+
+class _Introuvable(Exception):
+    pass
+
+
+def _routes(m: Moteur, methode: str, chemin: str, requete: dict, corps: dict):
+    if methode == "GET":
+        if chemin == "/etat":
+            return m.etat()
+        if chemin == "/micros":
+            return m.micros()
+        if chemin == "/consultations":
+            return m.consultations(requete.get("cle", ""))
+        trouve = re.fullmatch(f"/consultations/{_ID}", chemin)
+        if trouve:
+            resultat = m.consultation(trouve.group(1))
+            if resultat is None:
+                raise _Introuvable()
+            return resultat
+    if methode == "POST":
+        simples = {"/micro/essai": m.essai_micro, "/connexion": m.connexion,
+                   "/deconnexion": m.deconnexion}
+        if chemin in simples:
+            return simples[chemin]()
+        if chemin == "/micro":
+            return m.choisir_micro(str(corps.get("nom", "")), bool(corps.get("porte", True)))
+        if chemin == "/modele":
+            return m.choisir_modele(str(corps.get("nom", "")))
+        if chemin == "/consultations":
+            return m.demarrer(corps)
+        trouve = re.fullmatch(f"/consultations/{_ID}/(terminer|effacer)", chemin)
+        if trouve:
+            action = m.terminer if trouve.group(2) == "terminer" else m.effacer
+            return action(trouve.group(1))
+    raise _Introuvable()
+
+
+def creer_serveur(moteur: Moteur, port: int = PORT, origines=ORIGINES) -> ThreadingHTTPServer:
+    class Gestionnaire(BaseHTTPRequestHandler):
+        server_version = "AssistantCRVeto"
+        timeout = 30
+
+        def log_message(self, *args):          # rien dans les journaux
+            pass
+
+        def _origine_autorisee(self) -> str | None:
+            vrai_port = self.server.server_address[1]
+            hote = self.headers.get("Host", "")
+            if hote not in {f"127.0.0.1:{vrai_port}", f"localhost:{vrai_port}"}:
+                return None
+            origine = self.headers.get("Origin", "")
+            return origine if origine in origines else None
+
+        def _repondre(self, statut: int, donnees, origine: str | None) -> None:
+            corps = b"" if donnees is None else json.dumps(donnees, ensure_ascii=False).encode()
+            self.send_response(statut)
+            if origine:
+                self.send_header("Access-Control-Allow-Origin", origine)
+                self.send_header("Vary", "Origin")
+            self.send_header("Cache-Control", "no-store")
+            if donnees is not None:
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(corps)))
+            self.end_headers()
+            self.wfile.write(corps)
+
+        def do_OPTIONS(self):  # noqa: N802 - nom imposé
+            origine = self._origine_autorisee()
+            if origine is None:
+                self._repondre(403, {"erreur": "Origine refusée."}, None)
+                return
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", origine)
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Max-Age", "600")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def _traiter(self, methode: str) -> None:
+            origine = self._origine_autorisee()
+            if origine is None:
+                self._repondre(403, {"erreur": "Origine refusée : seule l'extension peut parler "
+                                               "au moteur."}, None)
+                return
+            adresse = urlsplit(self.path)
+            requete = {k: v[0] for k, v in parse_qs(adresse.query).items()}
+            corps: dict = {}
+            if methode == "POST":
+                taille = int(self.headers.get("Content-Length") or 0)
+                if taille > TAILLE_MAX:
+                    self._repondre(413, {"erreur": "Demande trop grande."}, origine)
+                    return
+                brut = self.rfile.read(taille) if taille else b""
+                try:
+                    corps = json.loads(brut.decode("utf-8")) if brut else {}
+                except (ValueError, UnicodeDecodeError):
+                    self._repondre(400, {"erreur": "Demande illisible."}, origine)
+                    return
+                if not isinstance(corps, dict):
+                    self._repondre(400, {"erreur": "Demande illisible."}, origine)
+                    return
+            try:
+                self._repondre(200, _routes(moteur, methode, adresse.path, requete, corps), origine)
+            except _Introuvable:
+                self._repondre(404, {"erreur": "Introuvable."}, origine)
+            except ErreurMoteur as e:
+                self._repondre(400, {"erreur": str(e)}, origine)
+            except Exception as e:                      # rien d'interne n'est renvoyé
+                journal.error("Erreur interne sur %s %s : %s", methode, adresse.path,
+                              type(e).__name__)
+                self._repondre(500, {"erreur": "Erreur interne du moteur."}, origine)
+
+        def do_GET(self):  # noqa: N802
+            self._traiter("GET")
+
+        def do_POST(self):  # noqa: N802
+            self._traiter("POST")
+
+    serveur = ThreadingHTTPServer(("127.0.0.1", port), Gestionnaire)
+    serveur.daemon_threads = True
+    return serveur
