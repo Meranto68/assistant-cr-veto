@@ -28,7 +28,7 @@ from .erreurs import ErreurMoteur
 from .locuteurs import niveau_db
 from .oauth import DROIT_ABONNEMENT, attendre_retour, deconnecter, jeton_valide, port_libre, se_connecter
 from .reglages import MODELES, ecrire_reglages, lire_reglages
-from .serveur import creer_serveur
+from .serveur import ORIGINES, PORT, creer_serveur
 from .transcription import TranscripteurWhisper
 from .travaux import Travaux, redaction_complete
 from .vocabulaire import amorce, termes_de_base, termes_perso
@@ -115,6 +115,7 @@ class MoteurReel:
             "modele": {"nom": r.modele, "etat": getattr(t, "etat", "absent"),
                        "message": getattr(t, "message", "")},
             "ecoute": self.travaux.ecoute_en_cours(),
+            "ecoute_active": self.travaux.ecoute_active(),
         }
 
     def micros(self) -> list[dict]:
@@ -254,10 +255,15 @@ class MoteurReel:
         self.travaux.effacer(ident)
         return {"ok": True}
 
+    def rempli(self, ident: str) -> dict:
+        self.travaux.marquer_rempli(ident)
+        return {"ok": True}
+
     def _entretien(self) -> None:
         dernier_essai = time.monotonic()
         while True:
             time.sleep(PAUSE_PURGE_S)
+            _sans_erreur(self.travaux.surveiller)
             _sans_erreur(self.travaux.purger)
             if time.monotonic() - dernier_essai >= PAUSE_ESSAI_S:
                 dernier_essai = time.monotonic()
@@ -279,15 +285,27 @@ def _journaliser(dossier: Path) -> None:
     journal.setLevel(logging.INFO)
 
 
+def moteur_deja_lance(port: int = PORT) -> bool:
+    """Un moteur répond-il déjà sur ce port ? (sinon le port est pris par autre chose)"""
+    try:
+        r = httpx.get(f"http://127.0.0.1:{port}/etat", headers={"Origin": next(iter(ORIGINES))},
+                      timeout=3.0)
+        return r.status_code == 200 and "version" in r.json()
+    except Exception:
+        return False
+
+
 def lancer_service() -> int:
     dossier = dossier_donnees()
     _journaliser(dossier)
     try:
-        moteur = MoteurReel(dossier)
-        serveur = creer_serveur(moteur)
-    except OSError:
-        journal.info("Le moteur tourne déjà sur ce poste.")
-        return CODE_DEJA_LANCE
+        serveur = creer_serveur(MoteurReel(dossier))
+    except OSError as e:
+        if moteur_deja_lance():
+            journal.info("Le moteur tourne déjà sur ce poste.")
+            return CODE_DEJA_LANCE
+        journal.error("Port %s indisponible : %s", PORT, type(e).__name__)
+        return 1
     journal.info("Moteur %s démarré.", __version__)
     try:
         serveur.serve_forever()
@@ -330,6 +348,18 @@ def verifier(sortie=None, transcription: bool = False) -> int:
         except Exception as e:
             lignes.append(f"{nom} ERREUR {type(e).__name__}: {e}")
             code = 1
+    termes = termes_de_base()
+    lignes.append(f"vocabulaire {len(termes)} termes" if len(termes) >= 100
+                  else f"vocabulaire ERREUR ({len(termes)} termes)")
+    code = code if len(termes) >= 100 else 1
+    try:
+        import faster_whisper
+        actifs = Path(faster_whisper.__file__).parent / "assets"
+        assert any(actifs.glob("silero_vad*.onnx"))
+        lignes.append("filtre de voix (VAD) ok")
+    except Exception:
+        lignes.append("filtre de voix (VAD) ERREUR")
+        code = 1
     if transcription:
         try:
             t = np.arange(32000) / 16000

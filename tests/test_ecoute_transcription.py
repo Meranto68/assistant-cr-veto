@@ -139,3 +139,37 @@ def test_whisper_echec_de_chargement(tmp_path):
 
 def test_phrase():
     assert Phrase(0.0, 1.0, "a", -20.0).texte == "a"
+
+
+def test_echec_de_transcription_ne_perd_pas_d_audio():
+    class Capricieux(FauxTranscripteur):
+        def __init__(self):
+            super().__init__()
+            self.echecs = 1
+
+        def transcrire(self, audio, amorce):
+            if self.echecs:
+                self.echecs -= 1
+                raise ErreurMoteur("modèle pas prêt")
+            return super().transcrire(audio, amorce)
+
+    t = Capricieux()
+    e = Ecoute(FauxEnregistreur(ton(0.3, 70.0)), t, "")
+    e.demarrer()
+    with pytest.raises(ErreurMoteur):
+        e.avancer()
+    e.terminer()
+    assert sum(t.durees) == pytest.approx(70.0, abs=0.01)
+
+
+def test_niveaux_haut_et_bas_d_une_phrase():
+    class UnePhrase(FauxTranscripteur):
+        def transcrire(self, audio, amorce):
+            return [Morceau(0.0, len(audio) / F, "deux voix")]
+
+    audio = np.concatenate([ton(0.3, 1.0), ton(0.05, 3.0)])
+    e = Ecoute(FauxEnregistreur(audio), UnePhrase(), "")
+    e.demarrer()
+    p = e.terminer()[0]
+    assert p.niveau_haut == pytest.approx(-13.5, abs=0.3)
+    assert p.niveau_bas == pytest.approx(-29.0, abs=0.3)

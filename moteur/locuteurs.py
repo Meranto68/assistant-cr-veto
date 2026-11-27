@@ -37,6 +37,15 @@ def reference(niveaux: list[float], calibre: float | None) -> float | None:
     return max(niveaux) if niveaux else None
 
 
+def classer_phrase(phrase, reference_db: float | None, porte: bool) -> Locuteur:
+    """Comme classer, mais une phrase qui mêle voix proche et voix lointaine est incertaine."""
+    haut, bas = getattr(phrase, "niveau_haut", None), getattr(phrase, "niveau_bas", None)
+    if (porte and reference_db is not None and haut is not None and bas is not None
+            and haut >= reference_db - SEUIL_VETO_DB and bas <= reference_db - SEUIL_AUTRE_DB):
+        return Locuteur.INCERTAIN
+    return classer(phrase.niveau_db, reference_db, porte)
+
+
 def classer(niveau: float, reference_db: float | None, porte: bool) -> Locuteur:
     if not porte or reference_db is None:
         return Locuteur.INCERTAIN

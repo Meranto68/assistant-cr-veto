@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import logging
 import re
+import socket
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Protocol
 from urllib.parse import parse_qs, urlsplit
@@ -38,6 +40,7 @@ class Moteur(Protocol):
     def consultation(self, ident: str) -> dict | None: ...
     def consultations(self, cle: str) -> list[dict]: ...
     def effacer(self, ident: str) -> dict: ...
+    def rempli(self, ident: str) -> dict: ...
 
 
 class _Introuvable(Exception):
@@ -69,11 +72,23 @@ def _routes(m: Moteur, methode: str, chemin: str, requete: dict, corps: dict):
             return m.choisir_modele(str(corps.get("nom", "")))
         if chemin == "/consultations":
             return m.demarrer(corps)
-        trouve = re.fullmatch(f"/consultations/{_ID}/(terminer|effacer)", chemin)
+        trouve = re.fullmatch(f"/consultations/{_ID}/(terminer|effacer|rempli)", chemin)
         if trouve:
-            action = m.terminer if trouve.group(2) == "terminer" else m.effacer
-            return action(trouve.group(1))
+            action = {"terminer": m.terminer, "effacer": m.effacer, "rempli": m.rempli}
+            return action[trouve.group(2)](trouve.group(1))
     raise _Introuvable()
+
+
+class _Serveur(ThreadingHTTPServer):
+    """Un seul moteur par poste : sous Windows, le port est réservé en exclusivité."""
+
+    daemon_threads = True
+    allow_reuse_address = sys.platform != "win32"
+
+    def server_bind(self) -> None:
+        if sys.platform == "win32" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 def creer_serveur(moteur: Moteur, port: int = PORT, origines=ORIGINES) -> ThreadingHTTPServer:
@@ -158,6 +173,4 @@ def creer_serveur(moteur: Moteur, port: int = PORT, origines=ORIGINES) -> Thread
         def do_POST(self):  # noqa: N802
             self._traiter("POST")
 
-    serveur = ThreadingHTTPServer(("127.0.0.1", port), Gestionnaire)
-    serveur.daemon_threads = True
-    return serveur
+    return _Serveur(("127.0.0.1", port), Gestionnaire)

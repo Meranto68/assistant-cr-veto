@@ -48,6 +48,8 @@ jobs:
           $refus = $false
           try { Invoke-WebRequest http://127.0.0.1:47811/etat -UseBasicParsing | Out-Null } catch { $refus = $true }
           if (-not $refus) { throw "le moteur répond sans l'origine de l'extension" }
+          $second = Start-Process $exe -ArgumentList "service" -PassThru -NoNewWindow -Wait
+          if ($second.ExitCode -ne 3) { throw "un second moteur a démarré (code $($second.ExitCode))" }
           Stop-Process -Id $p.Id -Force
 
       - name: Installateur (Inno Setup)

@@ -196,3 +196,113 @@ def test_redaction_complete_reunit_les_doutes():
     assert raisons.count("Poids ou dose : à vérifier") == 1
     assert any("méloxicame" in d["raison"] for d in r["doutes"])
     assert "Filou" not in json.dumps(envoyes, ensure_ascii=False)
+
+
+# --- relecture finale lots 2-4 ------------------------------------------------------------
+
+def test_ecoute_arretee_si_la_page_ne_donne_plus_de_nouvelles(tmp_path):
+    h = Horloge()
+    redige = []
+    t, ecoutes = fabriquer(tmp_path, lambda c: redige.append(c) or {}, h=h)
+    ident = t.demarrer(FICHE, NOMS, "c", 3000, 3000)
+    h.t += 100
+    t.etat(ident)                       # la page demande des nouvelles : le bail est renouvelé
+    h.t += 100
+    t.surveiller()
+    assert t.etat(ident)["etat"] == "ecoute"
+    h.t += 181
+    t.surveiller()
+    assert ecoutes[0].annulee and redige == []
+    e = t.etat(ident)
+    assert e["etat"] == "interrompue" and "Rien n'a été envoyé" in e["message"]
+    assert t.ecoute_active() is None
+
+
+def test_ecoute_limitee_a_trois_heures(tmp_path):
+    h = Horloge()
+    t, ecoutes = fabriquer(tmp_path, lambda c: {}, h=h)
+    ident = t.demarrer(FICHE, NOMS, "c", 3000, 3000)
+    for _ in range(110):
+        h.t += 100
+        t.etat(ident)
+        t.surveiller()
+    assert t.etat(ident)["etat"] == "interrompue" and ecoutes[0].annulee
+
+
+def test_ecoute_active_visible(tmp_path):
+    t, _ = fabriquer(tmp_path, lambda c: {})
+    assert t.ecoute_active() is None
+    ident = t.demarrer(FICHE, NOMS, "cle-x", 3000, 3000)
+    assert t.ecoute_active() == {"id": ident, "cle": "cle-x"}
+
+
+def test_effacer_pendant_la_redaction_ne_ressuscite_rien(tmp_path):
+    boite = {}
+
+    def rediger(c):
+        boite["t"].effacer(boite["id"])
+        return {"anamnese": "a", "clinique": "b", "doutes": []}
+
+    t, _ = fabriquer(tmp_path, rediger)
+    boite["t"] = t
+    boite["id"] = t.demarrer(FICHE, NOMS, "c", 3000, 3000)
+    t.terminer(boite["id"])
+    assert t.etat(boite["id"]) is None
+    assert not (tmp_path / "attente").exists() or list((tmp_path / "attente").iterdir()) == []
+    t2, _ = fabriquer(tmp_path, lambda c: {})
+    assert t2.lister("c") == []
+
+
+def test_erreur_inattendue_a_la_fin(tmp_path):
+    class Casse(FausseEcoute):
+        def terminer(self):
+            raise RuntimeError("bad_alloc")
+
+    t, _ = fabriquer(tmp_path, lambda c: {}, ecoute=Casse(PHRASES))
+    ident = t.demarrer(FICHE, NOMS, "c", 3000, 3000)
+    t.terminer(ident)
+    e = t.etat(ident)
+    assert e["etat"] == "erreur" and "transcription" in e["message"].lower()
+
+
+def test_erreur_inattendue_pendant_l_ecoute_arrete_le_micro(tmp_path):
+    class Casse(FausseEcoute):
+        def avancer(self, final=False):
+            raise RuntimeError("bad_alloc")
+
+    ecoute = Casse(PHRASES)
+    t, _ = fabriquer(tmp_path, lambda c: {}, ecoute=ecoute)
+    ident = t.demarrer(FICHE, NOMS, "c", 3000, 3000)
+    t.avancer_ecoutes()
+    assert t.etat(ident)["etat"] == "erreur" and ecoute.annulee
+
+
+def test_erreur_inattendue_de_redaction_met_en_attente(tmp_path):
+    def rediger(c):
+        raise ValueError("réponse bizarre")
+
+    t, _ = fabriquer(tmp_path, rediger)
+    ident = t.demarrer(FICHE, NOMS, "c", 3000, 3000)
+    t.terminer(ident)
+    assert t.etat(ident)["etat"] == "attente"
+
+
+def test_phrase_melant_deux_voix_incertaine(tmp_path):
+    recues = []
+    phrases = [Phrase(0, 4, "Je l'ausculte, il tousse depuis lundi", -25.5, -20.0, -34.0)] + PHRASES[1:]
+    t, _ = fabriquer(tmp_path, lambda c: recues.append(c) or {"anamnese": "", "clinique": "",
+                                                              "doutes": []},
+                     ecoute=FausseEcoute(phrases))
+    t.terminer(t.demarrer(FICHE, NOMS, "c", 3000, 3000))
+    assert recues[0].segments[0].locuteur is Locuteur.INCERTAIN
+
+
+def test_compte_rendu_rempli_marque_et_garde(tmp_path):
+    t, _ = fabriquer(tmp_path, lambda c: {"anamnese": "a", "clinique": "b", "doutes": []})
+    ident = t.demarrer(FICHE, NOMS, "c", 3000, 3000)
+    t.terminer(ident)
+    assert t.etat(ident)["rempli"] is False
+    t.marquer_rempli(ident)
+    assert t.etat(ident)["rempli"] is True
+    t2, _ = fabriquer(tmp_path, lambda c: {})
+    assert t2.etat(ident)["rempli"] is True

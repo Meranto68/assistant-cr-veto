@@ -23,6 +23,19 @@ class Phrase:
     fin: float
     texte: str
     niveau_db: float
+    niveau_haut: float | None = None     # partie la plus forte de la phrase
+    niveau_bas: float | None = None      # partie parlée la plus faible
+
+
+FENETRE_NIVEAU_S = 0.25
+PLANCHER_VOIX_DB = -55.0
+
+
+def _niveaux_extremes(extrait: np.ndarray, frequence: int) -> tuple[float, float]:
+    pas = max(1, int(FENETRE_NIVEAU_S * frequence))
+    niveaux = [niveau_db(extrait[i:i + pas]) for i in range(0, max(len(extrait) - pas + 1, 1), pas)]
+    parles = [n for n in niveaux if n > PLANCHER_VOIX_DB] or niveaux
+    return max(niveaux), min(parles)
 
 
 class Ecoute:
@@ -60,12 +73,15 @@ class Ecoute:
         return meilleur
 
     def _transcrire(self, coupe: int) -> None:
-        morceau, self._tampon = self._tampon[:coupe], self._tampon[coupe:]
+        morceau = self._tampon[:coupe]
+        resultats = self.transcripteur.transcrire(morceau, self.amorce)   # en cas d'échec,
+        self._tampon = self._tampon[coupe:]                                # l'audio reste
         f = self.frequence
-        for m in self.transcripteur.transcrire(morceau, self.amorce):
+        for m in resultats:
             extrait = morceau[int(m.debut * f):max(int(m.fin * f), int(m.debut * f) + 1)]
+            haut, bas = _niveaux_extremes(extrait, f)
             self._phrases.append(Phrase(self._decalage_s + m.debut, self._decalage_s + m.fin,
-                                        m.texte, niveau_db(extrait)))
+                                        m.texte, niveau_db(extrait), haut, bas))
         self._decalage_s += coupe / f
 
     def avancer(self, final: bool = False) -> None:

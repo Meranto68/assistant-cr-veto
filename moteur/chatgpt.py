@@ -65,7 +65,7 @@ def _erreur_pour(statut: int | None, code: str, detail: str, requete: str) -> Ex
     details = ", ".join(m for m in morceaux if m)
     if statut == 401:
         return ConnexionRefusee("ChatGPT n'accepte pas la connexion de ce poste. "
-                                "Reconnectez-vous : python -m moteur connexion", details=details)
+                                "Reconnectez-vous dans les réglages de l'extension (ou : python -m moteur connexion)", details=details)
     if statut == 403:
         return ConnexionRefusee("ChatGPT refuse l'accès pour ce compte (droits, compte ou région).",
                                 details=details)

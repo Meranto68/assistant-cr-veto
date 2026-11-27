@@ -16,18 +16,18 @@ class ErreurMoteur(Exception):
 
 class ReconnexionNecessaire(ErreurMoteur):
     message_par_defaut = ("La connexion à ChatGPT n'est plus valable. "
-                          "Reconnectez-vous avec : python -m moteur connexion")
+                          "Reconnectez-vous dans les réglages de l'extension (ou : python -m moteur connexion)")
 
 
 class AbonnementNonActive(ErreurMoteur):
     message_par_defaut = (
         "L'usage de l'abonnement ChatGPT n'est pas autorisé pour ce compte. "
         "Il faut un abonnement Plus ou Pro et accepter l'autorisation demandée "
-        "pendant la connexion (python -m moteur connexion).")
+        "pendant la connexion (réglages de l'extension).")
 
 
 class ConnexionRefusee(ErreurMoteur):
-    message_par_defaut = "La connexion à ChatGPT a été refusée. Relancez : python -m moteur connexion"
+    message_par_defaut = "La connexion à ChatGPT a été refusée. Relancez la connexion dans les réglages de l'extension (ou : python -m moteur connexion)"
 
 
 class QuotaAtteint(ErreurMoteur):

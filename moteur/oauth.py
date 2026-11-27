@@ -174,7 +174,7 @@ def attendre_retour(port: int, delai_s: float = 300,
             reste = limite - time.monotonic()
             if reste <= 0:
                 raise ConnexionRefusee("Aucune réponse de connexion reçue à temps. "
-                                       "Relancez : python -m moteur connexion")
+                                       "Relancez la connexion dans les réglages de l'extension (ou : python -m moteur connexion)")
             serveur.timeout = min(reste, 0.5)
             serveur.handle_request()
     return recu[0]
@@ -234,7 +234,7 @@ def se_connecter(http: httpx.Client, coffre: Coffre, id_poste: str,
         code_erreur = _code_erreur(r)
         if code_erreur == "invalid_grant":
             raise ConnexionRefusee("Le code de connexion n'est plus valable. "
-                                   "Relancez : python -m moteur connexion")
+                                   "Relancez la connexion dans les réglages de l'extension (ou : python -m moteur connexion)")
         raise ConnexionRefusee(details=f"HTTP {r.status_code} {code_erreur}".strip())
     try:
         corps = r.json()
@@ -281,7 +281,7 @@ def jeton_valide(http: httpx.Client, coffre: Coffre, forcer: bool = False) -> st
         ids = coffre.lire()
         if ids is None:
             raise ReconnexionNecessaire("Aucun compte ChatGPT n'est connecté sur ce poste. "
-                                        "Connectez-vous avec : python -m moteur connexion")
+                                        "Connectez-vous dans les réglages de l'extension (ou : python -m moteur connexion)")
         if not (ids.access_token or ids.refresh_token):
             raise ReconnexionNecessaire()
         if DROIT_ABONNEMENT not in ids.portees:
@@ -305,7 +305,7 @@ def jeton_valide(http: httpx.Client, coffre: Coffre, forcer: bool = False) -> st
                 raise ReconnexionNecessaire()
             if code == "invalid_client":
                 raise ConnexionRefusee("L'inscription de l'application n'est plus reconnue. "
-                                       "Relancez : python -m moteur connexion",
+                                       "Relancez la connexion dans les réglages de l'extension (ou : python -m moteur connexion)",
                                        details=code)
             raise ConnexionRefusee(details=f"HTTP {r.status_code} {code}".strip())
         try:

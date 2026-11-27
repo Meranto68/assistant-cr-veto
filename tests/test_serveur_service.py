@@ -57,6 +57,10 @@ class FauxMoteur:
         self.appels.append(("effacer", ident))
         return {"ok": True}
 
+    def rempli(self, ident):
+        self.appels.append(("rempli", ident))
+        return {"ok": True}
+
 
 @pytest.fixture
 def serveur():
@@ -233,3 +237,33 @@ def test_verifier_peut_essayer_une_vraie_transcription(tmp_path, monkeypatch):
     service.verifier(tmp_path / "v.txt", transcription=True)
     assert essais == ["tiny", 32000]
     assert "transcription ok" in (tmp_path / "v.txt").read_text(encoding="utf-8")
+
+
+def test_messages_sans_ligne_de_commande():
+    from moteur.erreurs import ConnexionRefusee, ReconnexionNecessaire
+    for erreur in (ReconnexionNecessaire(), ConnexionRefusee()):
+        assert "réglages de l'extension" in str(erreur)
+
+
+def test_route_rempli(serveur):
+    client, moteur, _ = serveur
+    client.post(f"/consultations/{'1' * 32}/rempli")
+    assert moteur.appels[-1] == ("rempli", "1" * 32)
+
+
+def test_moteur_deja_lance_reconnu(serveur):
+    from moteur.service import moteur_deja_lance
+    import socket
+    _, _, port = serveur
+    assert moteur_deja_lance(port) is True
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        assert moteur_deja_lance(s.getsockname()[1]) is False
+
+
+def test_verifier_echoue_sans_vocabulaire(tmp_path, monkeypatch):
+    import moteur.service as service
+    monkeypatch.setattr(service, "termes_de_base", lambda: ())
+    assert service.verifier(tmp_path / "v.txt") == 1
+    assert "vocabulaire ERREUR" in (tmp_path / "v.txt").read_text(encoding="utf-8")
