@@ -9,3 +9,5 @@ jetons*
 build/
 dist/
 node_modules/
+installateur/sortie/
+sortie/

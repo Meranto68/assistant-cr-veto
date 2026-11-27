@@ -1,0 +1,83 @@
+name: construire
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      ID_EXTENSION: cdchlbnniajllbbennblcaphjogmkdkg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dépendances
+        run: python -m pip install . "pyinstaller>=6.10"
+
+      - name: Version
+        shell: pwsh
+        run: |
+          $v = (python -c "import moteur; print(moteur.__version__)").Trim()
+          "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Moteur (PyInstaller)
+        run: pyinstaller --noconfirm --clean installateur/moteur.spec
+
+      - name: Essai de fumée du moteur construit
+        shell: pwsh
+        run: |
+          $env:MOTEUR_DONNEES = "$env:RUNNER_TEMP\donnees"
+          $exe = "dist\AssistantCRVeto\moteur-console.exe"
+          & $exe verifier --sortie "$env:RUNNER_TEMP\verifier.txt"
+          $code = $LASTEXITCODE
+          Get-Content "$env:RUNNER_TEMP\verifier.txt"
+          if ($code -ne 0) { throw "verifier a échoué" }
+          $p = Start-Process $exe -ArgumentList "service" -PassThru -NoNewWindow
+          Start-Sleep -Seconds 10
+          $r = Invoke-WebRequest http://127.0.0.1:47811/etat -UseBasicParsing -Headers @{ Origin = "chrome-extension://$env:ID_EXTENSION" }
+          Write-Output $r.Content
+          $refus = $false
+          try { Invoke-WebRequest http://127.0.0.1:47811/etat -UseBasicParsing | Out-Null } catch { $refus = $true }
+          if (-not $refus) { throw "le moteur répond sans l'origine de l'extension" }
+          Stop-Process -Id $p.Id -Force
+
+      - name: Installateur (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc "/DVersion=$env:VERSION" installateur\assistant-cr-veto.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup a échoué" }
+
+      - name: Paquet de l'extension pour le Chrome Web Store (sans clé)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force sortie | Out-Null
+          Copy-Item -Recurse extension "$env:RUNNER_TEMP\extension-store"
+          $m = Get-Content "$env:RUNNER_TEMP\extension-store\manifest.json" -Raw | ConvertFrom-Json
+          $m.PSObject.Properties.Remove("key")
+          $m | ConvertTo-Json -Depth 10 | Set-Content "$env:RUNNER_TEMP\extension-store\manifest.json" -Encoding utf8
+          Compress-Archive -Path "$env:RUNNER_TEMP\extension-store\*" -DestinationPath "sortie\AssistantCRVeto-extension-store-$env:VERSION.zip"
+          Copy-Item "installateur\sortie\AssistantCRVeto-Setup-$env:VERSION.exe" sortie\
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AssistantCRVeto-${{ env.VERSION }}
+          path: sortie/*
+
+      - name: Publication (étiquette v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME (Get-ChildItem sortie\*).FullName --title "Assistant compte rendu véto $env:VERSION" --notes-file installateur\notes-version.md

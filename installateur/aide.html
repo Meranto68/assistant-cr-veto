@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Assistant compte rendu véto : mise en route</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; max-width: 760px; margin: 28px auto; padding: 0 18px; color: #1d2b2c; line-height: 1.5; }
+    h1 { font-size: 24px; } h2 { font-size: 19px; margin-top: 30px; color: #1f6f78; }
+    code { background: #eef4f4; padding: 2px 5px; border-radius: 4px; }
+    .note { background: #fff4e0; border-left: 4px solid #e08a00; padding: 8px 12px; }
+    li { margin: 6px 0; }
+  </style>
+</head>
+<body>
+  <h1>Assistant compte rendu véto : mise en route</h1>
+  <p>Le moteur est installé et démarre tout seul à chaque ouverture de session Windows.
+     Il reste 3 étapes, à faire une seule fois sur ce PC.</p>
+
+  <h2>1. Installer l'extension dans Chrome ou Edge</h2>
+  <ol>
+    <li>Dans Chrome, tapez <code>chrome://extensions</code> dans la barre d'adresse
+        (dans Edge : <code>edge://extensions</code>).</li>
+    <li>Activez le <strong>Mode développeur</strong> (interrupteur en haut à droite ; dans Edge, à gauche).</li>
+    <li>Cliquez sur <strong>Charger l'extension non empaquetée</strong>.</li>
+    <li>Choisissez le dossier <code>%LOCALAPPDATA%\Programs\AssistantCRVeto\extension</code>.<br>
+        Raccourci : menu Démarrer, <em>Assistant compte rendu véto</em>, <em>Dossier de l'extension</em>
+        (copiez l'adresse affichée en haut de la fenêtre).</li>
+    <li>Épinglez l'extension (icône puzzle, puis punaise) pour l'avoir sous la main.</li>
+  </ol>
+  <p class="note">Chrome affiche parfois un avertissement sur les extensions en mode développeur :
+     c'est normal pour cette version d'essai. Ne désactivez pas l'extension.</p>
+
+  <h2>2. Régler le poste</h2>
+  <p>La page des réglages s'ouvre toute seule après l'installation de l'extension
+     (sinon : clic droit sur l'icône, <em>Options</em>).</p>
+  <ol>
+    <li><strong>Se connecter à ChatGPT</strong> (abonnement Plus ou Pro, un compte pour une seule personne).</li>
+    <li><strong>Choisir le micro</strong>, indiquer s'il est porté par le vétérinaire, puis faire
+        l'<strong>essai</strong> en parlant 5 secondes.</li>
+    <li>Choisir la qualité de transcription. La première fois, le modèle se télécharge
+        (environ 1,6 Go pour « Précise ») : laissez le PC allumé et connecté.</li>
+  </ol>
+
+  <h2>3. Apprendre la page VetoPartner</h2>
+  <ol>
+    <li>Ouvrez une consultation dans VetoPartner (page Prestation).</li>
+    <li>Cliquez sur l'icône de l'extension, puis sur <strong>Utiliser sur ce site</strong> et acceptez.</li>
+    <li>Dans le panneau en bas à droite, cliquez sur <strong>Configurer la page</strong>, puis cliquez
+        une fois sur chaque élément demandé : Anamnèse, Clinique, nom de l'animal, propriétaire,
+        numéro d'identification (les autres sont facultatifs : « Passer »).
+        Pendant ces clics, rien n'est enregistré ni validé dans VetoPartner.</li>
+  </ol>
+
+  <h2>Pendant une consultation</h2>
+  <ol>
+    <li>Prévenez le propriétaire que la consultation est écoutée.</li>
+    <li><strong>Démarrer</strong> : le point rouge indique l'écoute.</li>
+    <li>Dites les mesures à voix haute (« poids 12,4 kilos, température 38,6 »).</li>
+    <li><strong>Terminer</strong> : la rédaction prend environ une minute.</li>
+    <li>Les champs sont remplis à la suite de ce qui était déjà écrit. Lisez la liste
+        <strong>À vérifier</strong>, corrigez, puis cliquez sur <strong>Valider</strong> dans VetoPartner :
+        le texte est alors effacé du PC.</li>
+  </ol>
+
+  <h2>En cas de problème</h2>
+  <ul>
+    <li>« Le moteur ne répond pas » : menu Démarrer, <em>Assistant compte rendu véto</em>,
+        <em>Relancer le moteur</em>.</li>
+    <li>Sans Internet ou quota ChatGPT atteint : le compte rendu attend sur le PC (24 heures au plus)
+        et se fait tout seul plus tard ; rouvrez la fiche pour le retrouver.</li>
+    <li>Champs introuvables : boutons <strong>Copier</strong> du panneau, puis Ctrl+V dans le champ.</li>
+    <li>Journal technique (sans contenu de consultation) : <code>%LOCALAPPDATA%\AssistantCRVeto\moteur.log</code>.</li>
+    <li>Désinstallation : menu Démarrer, <em>Assistant compte rendu véto</em>, <em>Désinstaller</em>
+        (retire aussi la connexion et les réglages), puis retirez l'extension du navigateur.</li>
+  </ul>
+</body>
+</html>
