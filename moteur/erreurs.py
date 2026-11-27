@@ -46,3 +46,8 @@ class ReponseInvalide(ErreurMoteur):
     message_par_defaut = (
         "La réponse de ChatGPT est incomplète ou illisible : aucun compte rendu n'a été produit. "
         "Relancez la rédaction.")
+
+
+class MicroIndisponible(ErreurMoteur):
+    message_par_defaut = ("Le micro choisi n'est pas disponible. Branchez-le ou choisissez-en "
+                          "un autre dans les réglages de l'extension.")
