@@ -37,7 +37,7 @@ jobs:
         run: |
           $env:MOTEUR_DONNEES = "$env:RUNNER_TEMP\donnees"
           $exe = "dist\AssistantCRVeto\moteur-console.exe"
-          & $exe verifier --sortie "$env:RUNNER_TEMP\verifier.txt"
+          & $exe verifier --transcription --sortie "$env:RUNNER_TEMP\verifier.txt"
           $code = $LASTEXITCODE
           Get-Content "$env:RUNNER_TEMP\verifier.txt"
           if ($code -ne 0) { throw "verifier a échoué" }

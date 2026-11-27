@@ -214,3 +214,22 @@ def test_cli_connait_les_commandes_du_service():
     from moteur.cli import _analyseur
     for commande in ("service", "gardien", "verifier"):
         assert _analyseur().parse_args([commande]).action
+
+
+def test_verifier_peut_essayer_une_vraie_transcription(tmp_path, monkeypatch):
+    import moteur.service as service
+    essais = []
+
+    class FauxWhisper:
+        def __init__(self, modele, dossier):
+            essais.append(modele)
+
+        def transcrire(self, audio, amorce):
+            essais.append(len(audio))
+            return []
+
+    monkeypatch.setattr(service, "TranscripteurWhisper", FauxWhisper)
+    monkeypatch.setenv("MOTEUR_DONNEES", str(tmp_path))
+    service.verifier(tmp_path / "v.txt", transcription=True)
+    assert essais == ["tiny", 32000]
+    assert "transcription ok" in (tmp_path / "v.txt").read_text(encoding="utf-8")

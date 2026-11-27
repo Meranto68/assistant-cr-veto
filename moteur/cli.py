@@ -176,7 +176,9 @@ def _analyseur() -> argparse.ArgumentParser:
     p.set_defaults(action=lambda args: _service().lancer_gardien())
     p = commandes.add_parser("verifier", help="vérifier que les composants sont présents")
     p.add_argument("--sortie", help="fichier où écrire le résultat")
-    p.set_defaults(action=lambda args: _service().verifier(args.sortie))
+    p.add_argument("--transcription", action="store_true",
+                   help="essayer aussi une transcription (télécharge un petit modèle)")
+    p.set_defaults(action=lambda args: _service().verifier(args.sortie, args.transcription))
     return analyseur
 
 

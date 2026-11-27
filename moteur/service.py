@@ -317,8 +317,9 @@ def lancer_gardien(appeler=subprocess.call, dormir=time.sleep) -> int:
         pause = min(pause * 2, 300.0)
 
 
-def verifier(sortie=None) -> int:
-    """Vérifie que les composants s'importent (utilisé par la construction)."""
+def verifier(sortie=None, transcription: bool = False) -> int:
+    """Vérifie que les composants s'importent ; avec transcription, charge le petit modèle
+    « tiny » (téléchargé) et transcrit 2 s de son (utilisé par la construction)."""
     lignes = [f"Assistant CR Veto {__version__}"]
     code = 0
     for nom in ("numpy", "ctranslate2", "faster_whisper", "sounddevice", "httpx", "jwt",
@@ -328,6 +329,15 @@ def verifier(sortie=None) -> int:
             lignes.append(f"{nom} {getattr(module, '__version__', 'ok')}")
         except Exception as e:
             lignes.append(f"{nom} ERREUR {type(e).__name__}: {e}")
+            code = 1
+    if transcription:
+        try:
+            t = np.arange(32000) / 16000
+            son = (0.3 * np.sin(2 * np.pi * 220 * t)).astype(np.float32)
+            TranscripteurWhisper("tiny", dossier_donnees()).transcrire(son, "")
+            lignes.append("transcription ok")
+        except Exception as e:
+            lignes.append(f"transcription ERREUR {type(e).__name__}: {e}")
             code = 1
     texte = "\n".join(lignes) + "\n"
     chemin = Path(sortie) if sortie else dossier_donnees() / "verifier.txt"
