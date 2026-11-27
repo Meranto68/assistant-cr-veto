@@ -159,3 +159,32 @@ def test_compte_rendu_conforme_sans_doute():
         "Conduit auditif gauche rouge, cérumen brun\nOtite externe gauche\n\n"
         "Gouttes auriculaires 1 fois par jour pendant 7 jours\n\nContrôle dans 10 jours")
     assert controler(cr, c) == ()
+
+
+def test_article_un_pas_pris_pour_un_chiffre():
+    c = consultation(veto="examen")
+    assert raisons("Une otite externe", c, anamnese="Vient pour un contrôle") == set()
+
+
+@pytest.mark.parametrize("ligne", ["un demi comprimé matin et soir", "une pipette",
+                                   "trois gouttes"])
+def test_dose_ecrite_en_lettres(ligne):
+    assert "Poids ou dose : à vérifier" in raisons(ligne, consultation(veto="un demi trois"))
+
+
+def test_nombre_en_deux_mots_en_fin_de_phrase():
+    assert "39.2" in nombres("Température trente-neuf deux.")
+    assert "38.6" in nombres("T trente-huit six, puis FC")
+
+
+def test_temperature_incertaine_en_fin_de_phrase():
+    c = consultation(veto="je palpe", incertain="Température trente-neuf deux.")
+    assert raisons("T 39,2 °C", c) == {"Chiffre dit par une voix incertaine"}
+
+
+def test_hypothese_du_proprietaire_reformulee_signalee():
+    c = consultation(veto="abdomen souple, un peu sensible",
+                     autre="je pense qu'elle a mangé quelque chose dans la poubelle, "
+                           "peut-être une gastro")
+    assert "Semble venir d'une autre personne" in raisons(
+        "Possible gastro-entérite par ingestion dans la poubelle", c)

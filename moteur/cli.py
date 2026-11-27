@@ -4,13 +4,18 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 import webbrowser
 
 import httpx
 
+from .anonymat import anonymiser
 from .chatgpt import demander, lister_modeles
 from .chemins import dossier_donnees, identifiant_poste
 from .coffre import Coffre
+from .compte_rendu import CompteRendu, longueur, rediger
+from .consultation import Consultation, charger
+from .controles import controler
 from .erreurs import ErreurMoteur
 from .oauth import (PORT_PAR_DEFAUT, attendre_retour, deconnecter, jeton_valide, port_libre,
                     se_connecter)
@@ -98,6 +103,46 @@ def _deconnexion(args: argparse.Namespace) -> int:
     return 0
 
 
+LIBELLES_CHAMPS = {"anamnese": "anamnèse", "clinique": "clinique", "general": "général"}
+
+
+def afficher(cr: CompteRendu, c: Consultation, secondes: float) -> str:
+    """Les deux champs, puis les passages à vérifier (ChatGPT puis contrôles, sans doublon)."""
+    doutes = []
+    for d in cr.doutes + controler(cr, c):
+        if d not in doutes:
+            doutes.append(d)
+    lignes = [f"ANAMNÈSE ({longueur(cr.anamnese)}/{c.place_anamnese})", cr.anamnese, "",
+              f"CLINIQUE ({longueur(cr.clinique)}/{c.place_clinique})", cr.clinique, "",
+              f"À VÉRIFIER ({len(doutes)})"]
+    for d in doutes:
+        libelle = LIBELLES_CHAMPS.get(d.champ, d.champ)
+        lignes.append(f"- [{libelle}] {d.raison} : {d.extrait}" if d.extrait
+                      else f"- [{libelle}] {d.raison}")
+    if not doutes:
+        lignes.append("Aucun passage signalé.")
+    lignes += ["", "Relisez tout le compte rendu avant de valider.",
+               f"Rédigé en {secondes:.1f} s".replace(".", ",")]
+    return "\n".join(lignes)
+
+
+def _rediger(args: argparse.Namespace) -> int:
+    try:
+        consultation = charger(args.fichier)
+    except ValueError as e:
+        raise ErreurMoteur(str(e)) from None
+    coffre = Coffre(dossier_donnees())
+    debut = time.monotonic()
+    with _client() as http:
+        jeton = _jeton(http, coffre)
+        modele = args.modele or _premier_modele(http, coffre)
+        cr = rediger(consultation, lambda consignes, messages: demander(
+            http, jeton, modele, consignes, messages))
+    propre, _ = anonymiser(consultation)       # les doutes n'affichent aucun nom
+    print(afficher(cr, propre, time.monotonic() - debut))
+    return 0
+
+
 def _analyseur() -> argparse.ArgumentParser:
     analyseur = argparse.ArgumentParser(
         prog="python -m moteur",
@@ -116,6 +161,10 @@ def _analyseur() -> argparse.ArgumentParser:
     p.add_argument("--oublier", action="store_true",
                    help="oublier aussi le compte enregistré (pour changer de compte)")
     p.set_defaults(action=_deconnexion)
+    p = commandes.add_parser("rediger", help="rédiger le compte rendu d'une consultation écrite")
+    p.add_argument("fichier", help="fichier JSON de la consultation (voir exemples/)")
+    p.add_argument("--modele", help="modèle à utiliser (par défaut le premier de la liste)")
+    p.set_defaults(action=_rediger)
     return analyseur
 
 

@@ -1,0 +1,26 @@
+{
+  "fiche": {
+    "espece": "chat",
+    "race": "européen",
+    "sexe": "femelle",
+    "sterilisation": "stérilisée",
+    "age": "3 ans",
+    "dernier_poids": "4,0 kg le 20/11/2025",
+    "antecedents": "aucun connu",
+    "informations_visite": "Vaccination, rappel annuel",
+    "lignes_facture": ["Consultation vaccinale", "Vaccin Félivax TCL 32,00 €"]
+  },
+  "segments": [
+    {"locuteur": "VETO", "texte": "Bonjour, c'est pour le rappel annuel de Mimine ?"},
+    {"locuteur": "AUTRE", "texte": "Oui. Elle va très bien, elle mange bien, elle sort un peu dans le jardin."},
+    {"locuteur": "VETO", "texte": "Très bien. Poids quatre virgule deux kilos. Température trente-huit virgule cinq. Je l'ausculte : auscultation cardiaque normale, pas de souffle. Muqueuses roses."},
+    {"locuteur": "AUTRE", "texte": "Est-ce que je peux changer ses croquettes ? Elle n'aime pas trop les nouvelles."},
+    {"locuteur": "VETO", "texte": "Oui, vous pouvez changer, mais faites une transition sur une semaine en mélangeant les deux."},
+    {"locuteur": "VETO", "texte": "Je fais le vaccin Félivax TCL, lot A cent vingt-trois, en sous-cutanée. Prochain rappel dans un an."}
+  ],
+  "noms": {
+    "animal": ["Mimine"],
+    "proprietaire": ["Exemple Dominique"],
+    "veterinaire": ["Dr Fictif"]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "fiche": {
+    "espece": "chien",
+    "race": "Labrador",
+    "sexe": "femelle",
+    "sterilisation": "non stérilisée",
+    "age": "2 ans",
+    "dernier_poids": "14,2 kg le 10/01/2026",
+    "antecedents": "allergie connue à l'amoxicilline",
+    "informations_visite": "Consultation, motif : vomissements",
+    "lignes_facture": ["Consultation", "Maropitant injectable 9,80 €"]
+  },
+  "segments": [
+    {"locuteur": "VETO", "texte": "Bonjour, qu'est-ce qui se passe avec Rose ?"},
+    {"locuteur": "AUTRE", "texte": "Rose vomit depuis hier soir, quatre fois. Je pense qu'elle a mangé quelque chose dans la poubelle, peut-être une gastro."},
+    {"locuteur": "AUTRE", "texte": "Elle pèse quinze kilos je crois. Si besoin mon numéro c'est le 06 00 00 00 00."},
+    {"locuteur": "VETO", "texte": "On va vérifier. Sur la balance : treize virgule huit kilos."},
+    {"locuteur": "INCERTAIN", "texte": "Température trente-neuf deux."},
+    {"locuteur": "VETO", "texte": "Rose, on va regarder ton ventre. Muqueuses rose pâle. Abdomen souple, un peu sensible en région crâniale, pas de masse palpée."},
+    {"locuteur": "VETO", "texte": "Je propose une prise de sang."},
+    {"locuteur": "AUTRE", "texte": "On préfère attendre pour la prise de sang."},
+    {"locuteur": "VETO", "texte": "D'accord, vous préférez attendre pour la prise de sang. Je fais une injection de maropitant, deux milligrammes par kilo, non pardon, un milligramme par kilo, en sous-cutanée."},
+    {"locuteur": "VETO", "texte": "Diète de douze heures, puis alimentation digestive en petites quantités. Si elle vomit encore ou si elle est abattue, revenez nous voir, madame Exemple-Martin."}
+  ],
+  "noms": {
+    "animal": ["Rose"],
+    "proprietaire": ["Exemple-Martin Claude"],
+    "veterinaire": ["Dr Fictif"]
+  }
+}

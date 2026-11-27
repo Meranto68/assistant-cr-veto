@@ -39,4 +39,31 @@ Avant toute utilisation réelle :
 - **un compte ChatGPT pour une seule personne** : les conditions d'OpenAI interdisent de partager son compte ;
 - prévenir les propriétaires et faire valider l'usage par le cabinet et son référent RGPD.
 
+## Rédiger un compte rendu (essai sur consultation écrite)
+
+```bash
+python -m moteur rediger exemples/01_otite.json
+python -m moteur rediger exemples/03_pieges.json --modele <slug>
+```
+
+Le moteur affiche l'Anamnèse et la Clinique (avec le nombre de caractères utilisés sur la place disponible), puis la liste **À VÉRIFIER** : passages signalés par ChatGPT et par les contrôles automatiques (chiffre dit par une autre personne ou par une voix incertaine, chiffre introuvable, poids ou dose, « normal » non dit, ligne qui semble venir du propriétaire, texte trop long). Rien n'est écrit sur le disque. La grille de relecture est dans [docs/essais.md](docs/essais.md).
+
+Format d'une consultation (fichier JSON, voir `exemples/`) :
+
+```json
+{
+  "fiche": {"espece": "chien", "race": "", "sexe": "", "sterilisation": "", "age": "",
+            "dernier_poids": "", "antecedents": "", "informations_visite": "",
+            "lignes_facture": []},
+  "segments": [{"locuteur": "VETO", "texte": "..."},
+               {"locuteur": "AUTRE", "texte": "..."},
+               {"locuteur": "INCERTAIN", "texte": "..."}],
+  "noms": {"animal": [], "proprietaire": [], "veterinaire": []},
+  "place_anamnese": 3000,
+  "place_clinique": 3000
+}
+```
+
+Les noms listés dans `noms`, les numéros d'identification (15 chiffres), les téléphones et les prix sont retirés avant l'envoi. Ce retrait n'est pas garanti : un nom absent de la liste peut passer.
+
 Les jetons de connexion sont rangés dans le dossier de données du poste (`%LOCALAPPDATA%\AssistantCRVeto` sous Windows, chiffrés pour la session ; `~/.local/share/assistant-cr-veto` ailleurs, lisibles par le seul utilisateur), jamais dans le dépôt. La variable `MOTEUR_DONNEES` permet de choisir un autre dossier.

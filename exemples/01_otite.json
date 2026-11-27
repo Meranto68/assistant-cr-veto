@@ -1,0 +1,28 @@
+{
+  "fiche": {
+    "espece": "chien",
+    "race": "Épagneul breton",
+    "sexe": "mâle",
+    "sterilisation": "castré",
+    "age": "5 ans",
+    "dernier_poids": "12,1 kg le 15/03/2026",
+    "antecedents": "aucun connu",
+    "informations_visite": "Consultation, motif : oreille",
+    "lignes_facture": ["Consultation", "Nettoyage auriculaire", "Gouttes auriculaires 10 ml 18,50 €"]
+  },
+  "segments": [
+    {"locuteur": "AUTRE", "texte": "Bonjour docteur, quel temps de chien aujourd'hui !"},
+    {"locuteur": "VETO", "texte": "Bonjour ! Oui, quelle pluie. Alors, qu'est-ce qui amène Filou ?"},
+    {"locuteur": "AUTRE", "texte": "Filou se gratte l'oreille gauche depuis cinq jours, il secoue la tête. Il mange normalement."},
+    {"locuteur": "AUTRE", "texte": "On est allés se baigner au lac le week-end dernier."},
+    {"locuteur": "VETO", "texte": "D'accord. Je le pèse : douze virgule quatre kilos. Température trente-huit virgule six. Fréquence cardiaque cent dix."},
+    {"locuteur": "VETO", "texte": "Je regarde l'oreille gauche : le conduit auditif est rouge, avec du cérumen brun. C'est une otite externe gauche, madame Exemple."},
+    {"locuteur": "AUTRE", "texte": "Mon voisin dit que son chien a eu la même chose et qu'il a fallu l'opérer."},
+    {"locuteur": "VETO", "texte": "Je fais un nettoyage auriculaire maintenant. Ensuite vous mettrez des gouttes auriculaires une fois par jour pendant sept jours. On fait un contrôle dans dix jours."}
+  ],
+  "noms": {
+    "animal": ["Filou"],
+    "proprietaire": ["Exemple Camille"],
+    "veterinaire": ["Dr Fictif"]
+  }
+}

@@ -25,6 +25,7 @@ SEMBLE_AUTRE = "Semble venir d'une autre personne"
 DENOMINATEURS = frozenset({"4", "5", "6", "9", "10"})
 PART_AUTRE_MIN = 0.6
 MOTS_MIN = 3
+ENTENDUS_MIN = 2
 LETTRES_MIN = 4
 MOTS_VIDES = frozenset({"dans", "avec", "pour", "depuis", "plus", "sans", "mais", "tres", "elle",
                         "elles", "nous", "vous", "leur", "leurs", "cette", "tout", "tous",
@@ -32,9 +33,10 @@ MOTS_VIDES = frozenset({"dans", "avec", "pour", "depuis", "plus", "sans", "mais"
                         "comme", "quand"})
 
 _NOMBRE = re.compile(r"\d+(?:[.,]\d+)?")
-_PAIRE = re.compile(r"(?<![\d.,])(\d+) (\d)(?![\d.,])")
+_PAIRE = re.compile(r"(?<![\d])(?<![\d][.,])(\d+) (\d)(?!\d)(?![.,]\d)")
 _UNITE = re.compile(
-    r"\d+(?:[.,]\d+)?\s*(?:kilogrammes?|kilos?|kg|milligrammes?|mg|microgrammes?|µg|mcg|"
+    r"(?:\d+(?:[.,]\d+)?|(?<![^\W\d_])(?:une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|"
+    r"demi|quart))\s*(?:kilogrammes?|kilos?|kg|milligrammes?|mg|microgrammes?|µg|mcg|"
     r"grammes?|g|millilitres?|ml|UI|comprimés?|cp|gouttes?|pipettes?|sachets?)(?![^\W\d_])",
     re.IGNORECASE)
 _NORMAL = re.compile(r"(?<![^\W\d_])(?:normal|normale|normaux|normales|rien a signaler)"
@@ -43,7 +45,13 @@ _RAS = re.compile(r"(?<![^\W\d_])RAS(?![^\W\d_])")
 
 
 def _chiffres(texte: str) -> str:
+    """Paroles : tous les nombres dits deviennent des chiffres (« une fois » → 1 fois)."""
     return alpha2digit(texte, "fr", threshold=0)
+
+
+def _chiffres_rapport(texte: str) -> str:
+    """Compte rendu : seuil par défaut, pour ne pas prendre l'article « un » pour un chiffre."""
+    return alpha2digit(texte, "fr")
 
 
 def _normaliser_nombre(brut: str) -> str:
@@ -64,7 +72,7 @@ def nombres(texte: str) -> set[str]:
 
 def _nombres_controles(ligne: str) -> list[str]:
     """Nombres d'une ligne du compte rendu, sans le dénominateur d'une échelle (5/9)."""
-    converti = _chiffres(ligne)
+    converti = _chiffres_rapport(ligne)
     resultat = []
     for m in _NOMBRE.finditer(converti):
         valeur = _normaliser_nombre(m.group())
@@ -121,7 +129,7 @@ def _raisons_ligne(ligne: str, champ: str, p: _Paroles) -> list[str]:
         elif n not in p.n_veto | p.n_autre | p.n_incertain:
             ajouter(INTROUVABLE)
 
-    if _UNITE.search(_chiffres(ligne)):
+    if _UNITE.search(_chiffres_rapport(ligne)):
         ajouter(POIDS_OU_DOSE)
 
     if champ == "clinique":
@@ -129,9 +137,11 @@ def _raisons_ligne(ligne: str, champ: str, p: _Paroles) -> list[str]:
             ajouter(NORMAL_NON_DIT)
         if "non mentionne" not in _plier(ligne):
             mots = _mots(ligne) - MOTS_VIDES
-            if len(mots) >= MOTS_MIN:
-                venus_d_autre = [m for m in mots if m in p.m_autre and m not in p.m_veto]
-                if len(venus_d_autre) / len(mots) >= PART_AUTRE_MIN:
+            # On ne compte que les mots entendus : ceux que ChatGPT ajoute ne diluent rien.
+            entendus = [m for m in mots if m in p.m_autre or m in p.m_veto]
+            if len(mots) >= MOTS_MIN and len(entendus) >= ENTENDUS_MIN:
+                venus_d_autre = [m for m in entendus if m not in p.m_veto]
+                if len(venus_d_autre) / len(entendus) >= PART_AUTRE_MIN:
                     ajouter(SEMBLE_AUTRE)
     return raisons
 
