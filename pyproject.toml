@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "assistant-cr-veto"
+version = "0.1.0"
+description = "Moteur de rédaction des comptes rendus de consultation vétérinaire (lot 1)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.29",
+    "pyjwt[crypto]>=2.15",
+    "text2num>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9"]
+
+[tool.setuptools]
+packages = ["moteur"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
