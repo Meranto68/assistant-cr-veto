@@ -1,0 +1,205 @@
+# Vocabulaire de départ (un terme par ligne). Les termes les plus utiles en premier :
+# seuls les premiers entrent dans l'amorce de la transcription.
+méloxicam
+maropitant
+amoxicilline
+acide clavulanique
+céfalexine
+enrofloxacine
+marbofloxacine
+doxycycline
+métronidazole
+clindamycine
+prednisolone
+dexaméthasone
+oclacitinib
+lokivetmab
+robenacoxib
+carprofène
+firocoxib
+gabapentine
+buprénorphine
+butorphanol
+méthadone
+kétamine
+médétomidine
+dexmédétomidine
+acépromazine
+propofol
+alfaxalone
+isoflurane
+furosémide
+pimobendane
+bénazépril
+spironolactone
+amlodipine
+lévothyroxine
+thiamazole
+insuline
+oméprazole
+sucralfate
+métoclopramide
+ondansétron
+lactulose
+smectite
+milbémycine
+praziquantel
+fenbendazole
+fluralaner
+afoxolaner
+sarolaner
+lotilaner
+sélamectine
+moxidectine
+imidaclopride
+fipronil
+perméthrine
+ivermectine
+cyclosporine
+apoquel
+cytopoint
+metacam
+cerenia
+previcox
+onsior
+rimadyl
+vetmedin
+fortekor
+semintra
+frontline
+advocate
+bravecto
+nexgard
+simparica
+credelio
+milbemax
+drontal
+stronghold
+synulox
+clavaseptin
+rilexine
+marbocyl
+otite
+otite externe
+otite moyenne
+conduit auditif
+cérumen
+tympan
+gastro-entérite
+pancréatite
+insuffisance rénale
+insuffisance cardiaque
+cardiomyopathie
+souffle cardiaque
+auscultation
+tachycardie
+bradycardie
+arythmie
+dyspnée
+polypnée
+tachypnée
+toux
+jetage
+épistaxis
+conjonctivite
+kératite
+ulcère cornéen
+uvéite
+glaucome
+cataracte
+gingivite
+parodontite
+tartre
+stomatite
+adénopathie
+nœuds lymphatiques
+hépatomégalie
+splénomégalie
+ascite
+déshydratation
+hyperthermie
+hypothermie
+abattement
+anorexie
+dysorexie
+polyurie
+polydipsie
+hématurie
+dysurie
+pollakiurie
+cystite
+calculs urinaires
+pyomètre
+mammite
+cryptorchidie
+stérilisation
+castration
+boiterie
+luxation de la rotule
+rupture du ligament croisé
+dysplasie de la hanche
+arthrose
+fracture
+plaie
+abcès
+dermatite
+prurit
+alopécie
+pyodermite
+otacariose
+démodécie
+gale
+puces
+tiques
+leishmaniose
+piroplasmose
+ehrlichiose
+leptospirose
+parvovirose
+maladie de Carré
+coryza
+typhus
+leucose féline
+FIV
+PIF
+rage
+vaccination
+rappel de vaccin
+vermifuge
+antiparasitaire
+identification
+puce électronique
+tatouage
+note d'état corporel
+temps de recoloration capillaire
+muqueuses
+fréquence cardiaque
+fréquence respiratoire
+température rectale
+palpation abdominale
+échographie
+radiographie
+prise de sang
+biochimie
+numération formule sanguine
+ionogramme
+analyse d'urine
+cytologie
+biopsie
+histologie
+anesthésie générale
+sédation
+perfusion
+sous-cutanée
+intramusculaire
+intraveineuse
+per os
+comprimé
+gélule
+pipette
+collyre
+pommade
+shampooing
+croquettes
+alimentation digestive
+diète hydrique
