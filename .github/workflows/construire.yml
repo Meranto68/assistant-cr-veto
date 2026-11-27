@@ -45,6 +45,9 @@ jobs:
           Start-Sleep -Seconds 10
           $r = Invoke-WebRequest http://127.0.0.1:47811/etat -UseBasicParsing -Headers @{ Origin = "chrome-extension://$env:ID_EXTENSION" }
           Write-Output $r.Content
+          $micros = Invoke-WebRequest http://127.0.0.1:47811/micros -UseBasicParsing -Headers @{ Origin = "chrome-extension://$env:ID_EXTENSION" }
+          if ($micros.StatusCode -ne 200) { throw "la liste des micros a échoué" }
+          Write-Output "micros : $($micros.Content)"
           $refus = $false
           try { Invoke-WebRequest http://127.0.0.1:47811/etat -UseBasicParsing | Out-Null } catch { $refus = $true }
           if (-not $refus) { throw "le moteur répond sans l'origine de l'extension" }

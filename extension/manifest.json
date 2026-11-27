@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Assistant compte rendu véto",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Écoute la consultation et remplit l'Anamnèse et la Clinique de VetoPartner, à relire avant de valider.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjHDCuW5RPjW5tRdn+wxirp6SGlmfX0IU7Ty5VLRKbGlkGPusevfT4kumWZGpzDCyfKiK1W2Q+NCvmL3ftEeljnnKW4MLSaRWz2YND+q1yw12x2dPWKo7dvejJW3KNH79UeSFFse7q8Z6FH18XmpEsMP4UOclx3Oynawh081n4DggOwMtFYNoZ0MqwV3pbFATjqMNoTP1l6WkoAjmc00/n+/r6DPtXiqmlW0Bb1jJSyAXUlo9HmqGDd4DfZvkrtXBRzhbiiK2CvRzEIut99yJluDT+2/tSTEckv3/o8YCMo1EB3uQpALENVTMkBMflID3mjruD5IED5CFoH2KDdoXOwIDAQAB",
   "minimum_chrome_version": "116",

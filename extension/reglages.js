@@ -24,18 +24,23 @@ async function chargerMicros(choisi, porte) {
     message("micro", r.erreur, false);
     return;
   }
-  if (!r.donnees.length) message("micro", "Aucun micro trouvé : branchez-en un puis rechargez la page.", false);
+  if (!r.donnees.length) {
+    message("micro", "Aucun micro trouvé. Vérifiez dans Windows (Paramètres > Système > Son > Entrée) " +
+      "qu'un micro est activé, puis cliquez sur « Actualiser la liste ».", false);
+  }
+  const correspond = (m) => m.nom === choisi || (m.alias || []).includes(choisi);
   for (const m of r.donnees) {
     const option = document.createElement("option");
-    option.value = option.textContent = m.nom;
-    option.selected = m.nom === choisi;
+    option.value = m.nom;
+    option.textContent = m.defaut ? `${m.nom} (micro par défaut de Windows)` : m.nom;
+    option.selected = choisi ? correspond(m) : m.defaut;
     liste.append(option);
   }
-  if (choisi && !r.donnees.some((m) => m.nom === choisi)) {
-    message("micro", `Le micro choisi (« ${choisi} ») n'est pas branché.`, false);
-  }
+  const trouve = !choisi || r.donnees.some(correspond);
+  if (!trouve) message("micro", `Le micro choisi (« ${choisi} ») n'est pas branché.`, false);
   $("porte").checked = porte;
   microsCharges = true;
+  return trouve && r.donnees.length > 0;
 }
 
 async function rafraichir() {
@@ -86,6 +91,16 @@ $("connexion").onclick = async () => {
 $("deconnexion").onclick = async () => {
   const r = await appeler("POST", "/deconnexion");
   message("chatgpt", r.ok ? "Déconnecté." : r.erreur, r.ok);
+};
+$("actualiser").onclick = async () => {
+  message("micro", "Recherche des micros…");
+  const r = await appeler("GET", "/etat");
+  const choisi = r.ok ? r.donnees.micro.nom : "";
+  const avant = $("micros").options.length;
+  if (await chargerMicros(choisi, $("porte").checked)) {
+    message("micro", `${$("micros").options.length} micro(s) trouvé(s)` +
+      ($("micros").options.length > avant ? " (nouveaux micros ajoutés)." : "."), true);
+  }
 };
 $("choisir").onclick = async () => {
   const r = await appeler("POST", "/micro", { nom: $("micros").value, porte: $("porte").checked });

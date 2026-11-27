@@ -1,4 +1,4 @@
-; Installateur Windows (Inno Setup 6) : iscc /DVersion=0.2.0 installateur\assistant-cr-veto.iss
+; Installateur Windows (Inno Setup 6) : iscc /DVersion=0.2.1 installateur\assistant-cr-veto.iss
 ; Installation pour l'utilisateur courant, sans droits administrateur.
 
 #ifndef Version

@@ -18,7 +18,7 @@ import numpy as np
 
 from . import __version__
 from .attente import Attente
-from .audio import BackendSoundDevice, Enregistreur, lister_micros
+from .audio import CONSEIL_CONFIDENTIALITE, BackendSoundDevice, Enregistreur, lister_micros
 from .chatgpt import demander, lister_modeles
 from .chemins import dossier_donnees, identifiant_poste
 from .coffre import Coffre
@@ -120,15 +120,18 @@ class MoteurReel:
 
     def micros(self) -> list[dict]:
         try:
-            return [{"nom": m.nom} for m in lister_micros(self.backend())]
+            return [{"nom": m.nom, "defaut": m.defaut, "alias": list(m.alias)}
+                    for m in lister_micros(self.backend())]
         except ErreurMoteur:
             raise
         except Exception as e:
             raise ErreurMoteur("Impossible de lister les micros.", details=type(e).__name__) from None
 
     def choisir_micro(self, nom: str, porte: bool) -> dict:
-        if nom not in {m["nom"] for m in self.micros()}:
+        trouve = next((m["nom"] for m in self.micros() if nom == m["nom"] or nom in m["alias"]), None)
+        if trouve is None:
             raise ErreurMoteur(f"Micro « {nom} » introuvable : est-il branché ?")
+        nom = trouve
         r = lire_reglages(self.dossier)
         reference_db = r.niveau_reference_db if (r.micro == nom and r.micro_porte == porte) else None
         ecrire_reglages(self.dossier, replace(r, micro=nom, micro_porte=porte,
@@ -152,7 +155,7 @@ class MoteurReel:
         message = ""
         if niveau < SEUIL_VOIX_DB:
             message = ("Le micro n'entend presque rien : parlez près du micro, ou vérifiez "
-                       "qu'il n'est pas coupé.")
+                       "qu'il n'est pas coupé. " + CONSEIL_CONFIDENTIALITE)
         elif r.micro_porte:
             ecrire_reglages(self.dossier, replace(r, niveau_reference_db=round(niveau, 1)))
             message = "Niveau de votre voix enregistré."

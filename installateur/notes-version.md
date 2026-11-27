@@ -1,5 +1,7 @@
 Version d'essai complète : moteur, extension et installateur.
 
+**0.2.1 :** tous les micros du PC sont proposés (y compris le micro intégré), le micro par défaut de Windows est indiqué, bouton « Actualiser la liste », et le micro s'ouvre par un autre pilote Windows si le premier refuse.
+
 **Installer :** téléchargez `AssistantCRVeto-Setup-….exe` ci-dessous et lancez-le. Windows peut afficher « Windows a protégé votre ordinateur » (programme non signé) : cliquez sur *Informations complémentaires*, puis *Exécuter quand même*. L'aide qui s'ouvre à la fin explique l'installation de l'extension dans Chrome ou Edge.
 
 Le fichier `…extension-store….zip` sert seulement à une future publication sur le Chrome Web Store.

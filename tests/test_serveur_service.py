@@ -134,12 +134,19 @@ def test_routes(serveur):
 
 class FauxBackend:
     def peripheriques(self):
-        return [{"index": 0, "nom": "Micro-cravate USB", "entrees": 1, "api": 0}]
+        return [{"index": 0, "nom": "Micro-cravate USB", "entrees": 1, "api": "MME", "frequence": 48000.0},
+                {"index": 1, "nom": "Réseau de microphones (Realtek(", "entrees": 2, "api": "MME",
+                 "frequence": 48000.0},
+                {"index": 2, "nom": "Réseau de microphones (Realtek(R) Audio)", "entrees": 2,
+                 "api": "Windows WASAPI", "frequence": 48000.0}]
 
-    def api_par_defaut(self):
-        return 0
+    def defaut_entree(self):
+        return 1
 
-    def ouvrir(self, index, frequence, rappel):
+    def rafraichir(self):
+        pass
+
+    def ouvrir(self, peripherique, frequence, rappel):
         class Flux:
             def start(self):
                 pass
@@ -167,11 +174,20 @@ def test_moteur_reel_etat_initial(tmp_path):
 
 def test_moteur_reel_choix_du_micro(tmp_path):
     m = moteur_reel(tmp_path)
-    assert m.micros() == [{"nom": "Micro-cravate USB"}]
+    assert m.micros() == [
+        {"nom": "Micro-cravate USB", "defaut": False, "alias": []},
+        {"nom": "Réseau de microphones (Realtek(R) Audio)", "defaut": True,
+         "alias": ["Réseau de microphones (Realtek("]}]
     with pytest.raises(ErreurMoteur, match="introuvable"):
         m.choisir_micro("Autre micro", True)
     m.choisir_micro("Micro-cravate USB", False)
     assert m.etat()["micro"]["nom"] == "Micro-cravate USB" and m.etat()["micro"]["porte"] is False
+
+
+def test_micro_integre_choisi_sous_son_ancien_nom_coupe(tmp_path):
+    m = moteur_reel(tmp_path)
+    m.choisir_micro("Réseau de microphones (Realtek(", True)
+    assert m.etat()["micro"]["nom"] == "Réseau de microphones (Realtek(R) Audio)"
 
 
 def test_moteur_reel_refuse_de_demarrer_sans_chatgpt_ni_micro(tmp_path):
@@ -210,7 +226,7 @@ def test_verifier_ecrit_le_resultat(tmp_path):
     from moteur.service import verifier
     code = verifier(tmp_path / "v.txt")
     texte = (tmp_path / "v.txt").read_text(encoding="utf-8")
-    assert texte.startswith("Assistant CR Veto 0.2.0") and "faster_whisper" in texte
+    assert texte.startswith("Assistant CR Veto 0.2.1") and "faster_whisper" in texte
     assert code == (1 if "ERREUR" in texte else 0)
 
 
