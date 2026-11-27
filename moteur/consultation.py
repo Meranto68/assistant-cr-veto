@@ -142,6 +142,16 @@ def depuis_dict(donnees: object) -> Consultation:
     )
 
 
+def vers_dict(c: Consultation) -> dict:
+    """Forme JSON d'une consultation (celle que lit depuis_dict)."""
+    fiche = {f.name: getattr(c.fiche, f.name) for f in fields(Fiche)}
+    fiche["lignes_facture"] = list(c.fiche.lignes_facture)
+    return {"fiche": fiche,
+            "segments": [{"locuteur": s.locuteur.value, "texte": s.texte} for s in c.segments],
+            "noms": {f.name: list(getattr(c.noms, f.name)) for f in fields(NomsPrives)},
+            "place_anamnese": c.place_anamnese, "place_clinique": c.place_clinique}
+
+
 def charger(chemin: Path) -> Consultation:
     """Lit un fichier de consultation. ValueError avec un message en français sinon."""
     try:
